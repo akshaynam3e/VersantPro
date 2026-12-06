@@ -16,5 +16,12 @@ service cloud.firestore {
       allow read: if resource.data.uid == request.auth.uid;
       allow write: if false;
     }
+    match /billingOrders/{orderId} {
+      allow read, write: if false;
+    }
+    match /premiumEntitlements/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update, delete: if false;
+    }
   }
 }

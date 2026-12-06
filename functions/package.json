@@ -4,6 +4,7 @@
   "main": "index.js",
   "engines": {"node": "20"},
   "dependencies": {
+    "@phonepe-pg/pg-sdk-node": "^2.0.6",
     "firebase-admin": "^12.7.0",
     "firebase-functions": "^6.1.1"
   }
