@@ -2,10 +2,6 @@ import { auth, db } from './firebase.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-document.querySelectorAll('[data-start-payment]').forEach(button=>button.addEventListener('click',()=>{const plan=document.getElementById('manualPlan');const modal=document.getElementById('manualPaymentModal');if(plan&&modal){plan.value=button.dataset.startPayment;modal.hidden=false;}}));
-const closePaymentModal=document.getElementById('closeManualPayment');
-if(closePaymentModal)closePaymentModal.addEventListener('click',()=>{document.getElementById('manualPaymentModal').hidden=true;});
-
 const plans={plus:{amount:79,label:'Plus'},pro:{amount:149,label:'Pro'}};
 const form=document.getElementById('manualPaymentForm');
 if(form){
@@ -31,7 +27,7 @@ if(form){
     try{
       const prior=await getDocs(query(collection(db,'paymentRequests'),where('uid','==',user.uid),where('utr','==',utr),limit(1)));
       if(!prior.empty){say('This UTR has already been submitted from your account.');return;}
-      await addDoc(collection(db,'paymentRequests'),{uid:user.uid,email:user.email||'',plan:select.value,amount:plan.amount,upiId:'8002836626@fam',utr,status:'submitted',createdAt:serverTimestamp()});
+      await addDoc(collection(db,'paymentRequests'),{uid:user.uid,email:user.email||'',name:(user.displayName||user.email?.split('@')[0]||'Learner').slice(0,80),plan:select.value,amount:plan.amount,upiId:'8002836626@fam',utr,status:'submitted',createdAt:serverTimestamp()});
       say('Request submitted. Your plan will activate after payment review.');form.reset();
     }catch(error){console.error(error);say(error?.code==='permission-denied'?'Could not submit. This UTR may already be used, or the security rules are not deployed yet.':'Could not submit right now. Please try again.');}
     finally{busy=false;render();}
@@ -54,7 +50,7 @@ if(adminPanel){
     }catch(error){console.error(error);note.textContent=`Could not load payment requests (${error?.code||'unknown'}). Check Firestore rules and indexes.`;}
   }
   function render(){
-    rows.innerHTML=requests.length?requests.map(r=>`<tr><td>${esc(r.plan?.toUpperCase())} · ₹${esc(r.amount)}</td><td>${esc(r.email)}<br><small>${esc(r.uid)}</small></td><td>${esc(r.utr)}</td><td>${esc(dt(r.createdAt))}</td><td>${esc(r.status)}</td><td>${r.status==='submitted'?`<button class="btn teal" data-pay-action="approve" data-id="${esc(r.id)}">Approve</button> <button class="btn danger" data-pay-action="reject" data-id="${esc(r.id)}">Reject</button>`:'—'}</td></tr>`).join(''):'<tr><td colspan="6"><div class="empty">No payment requests yet.</div></td></tr>';
+    rows.innerHTML=requests.length?requests.map(r=>`<tr><td>${esc(r.name||'Learner')}<br><small>${esc(r.email)} · ${esc(r.uid)}</small></td><td>${esc(r.plan?.toUpperCase())}</td><td>${esc(r.utr)}</td><td>₹${esc(r.amount)}</td><td>${esc(dt(r.createdAt))}</td><td>${esc(r.status==='submitted'?'UNVERIFIED':r.status?.toUpperCase())}</td><td>${r.status==='submitted'?`<button class="btn teal" data-pay-action="approve" data-id="${esc(r.id)}">Approve</button> <button class="btn danger" data-pay-action="reject" data-id="${esc(r.id)}">Reject</button>`:'—'}</td></tr>`).join(''):'<tr><td colspan="7"><div class="empty">No payment requests yet.</div></td></tr>';
   }
   async function approve(r){
     if(!confirm(`Confirm that ₹${r.amount} for ${r.plan.toUpperCase()} was received, and approve this request?`))return;
