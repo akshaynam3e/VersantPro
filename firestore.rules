@@ -21,6 +21,14 @@ service cloud.firestore {
         interestId == request.auth.uid + '_' + request.resource.data.plan;
       allow update, delete: if false;
     }
+    match /feedback/{feedbackId} {
+      allow get, list: if request.auth != null &&
+        request.auth.token.email in [
+          'versantpro.in@gmail.com',
+          'akshaylaheri20@gmail.com'
+        ];
+    }
+
     match /publicProfiles/{uid} {
       allow read: if true;
       allow write: if false;
