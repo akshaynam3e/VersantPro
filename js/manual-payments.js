@@ -2,13 +2,34 @@ import { auth, db } from './firebase.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
+const paymentPlans={plus:{amount:79,image:'plus-qr.jpg'},pro:{amount:149,image:'pro-qr.jpg'}};
+const paymentModal=document.getElementById('manualPaymentModal');
+const paymentSelect=document.getElementById('manualPlan');
+let paymentCountdownTimer=null;
+function startPaymentWindow(plan){
+  const config=paymentPlans[plan];if(!config)return;
+  const image=document.getElementById('paymentQr'),amount=document.getElementById('paymentQrAmount'),counter=document.getElementById('paymentQrCountdown');
+  if(image){image.src=config.image;image.alt=`${plan.toUpperCase()} UPI QR code for ₹${config.amount}`;image.hidden=false;}
+  if(amount)amount.textContent=`₹${config.amount}`;
+  const message=document.getElementById('paymentMessage');if(message)message.textContent='After payment, enter the transaction ID/UTR and press Activate. This sends an unverified request only.';
+  if(paymentCountdownTimer)clearInterval(paymentCountdownTimer);
+  const button=document.getElementById('manualPayButton');if(button){button.dataset.expired='false';button.disabled=false;button.textContent='Activate';}
+  let seconds=300;
+  const draw=()=>{if(counter)counter.textContent=`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;};draw();
+  paymentCountdownTimer=setInterval(()=>{seconds--;draw();if(seconds<=0){clearInterval(paymentCountdownTimer);paymentCountdownTimer=null;if(image)image.hidden=true;if(button){button.dataset.expired='true';button.disabled=true;button.textContent='Payment window expired';}if(message)message.textContent='The on-page QR window ended. Reopen this plan for a fresh five-minute display. If you already paid, reopen the plan and submit the same UTR; approval still requires manual verification.';}},1000);
+}
+document.querySelectorAll('[data-start-payment]').forEach(button=>button.addEventListener('click',()=>{if(paymentSelect)paymentSelect.value=button.dataset.startPayment;if(paymentModal)paymentModal.hidden=false;startPaymentWindow(button.dataset.startPayment);}));
+if(paymentSelect)paymentSelect.addEventListener('change',()=>startPaymentWindow(paymentSelect.value));
+const closePaymentModal=document.getElementById('closeManualPayment');
+if(closePaymentModal)closePaymentModal.addEventListener('click',()=>{if(paymentModal)paymentModal.hidden=true;if(paymentCountdownTimer){clearInterval(paymentCountdownTimer);paymentCountdownTimer=null;}});
+
 const plans={plus:{amount:79,label:'Plus'},pro:{amount:149,label:'Pro'}};
 const form=document.getElementById('manualPaymentForm');
 if(form){
   const button=document.getElementById('manualPayButton'),message=document.getElementById('paymentMessage'),select=document.getElementById('manualPlan'),utrInput=document.getElementById('manualUtr');
-  let user=null,busy=false;
+  let user=null,busy=false,paymentExpired=true;
   const say=text=>message.textContent=text;
-  function render(){button.disabled=busy||!user;button.textContent=busy?'Sending request…':!user?'Sign in to continue':'I have paid — submit for review';}
+  function render(){paymentExpired=button.dataset.expired!=='false';button.disabled=busy||paymentExpired;button.textContent=busy?'Sending activation request…':paymentExpired?'Payment window expired':!user?'Sign in to continue':'Activate';}
   onAuthStateChanged(auth,async current=>{
     user=current;
     if(!user){say('Sign in to submit a payment request.');render();return;}
@@ -20,7 +41,7 @@ if(form){
     render();
   });
   form.addEventListener('submit',async event=>{
-    event.preventDefault();if(!user){location.assign('login.html');return;}if(busy)return;
+    event.preventDefault();if(!user){location.assign('login.html');return;}if(busy)return;if(button.dataset.expired!=='false'){say('The QR window has expired. Choose the plan again to reopen the QR.');return;}
     const plan=plans[select.value],utr=utrInput.value.trim().toUpperCase();
     if(!plan||!/^[A-Z0-9]{8,32}$/.test(utr)){say('Enter a valid UTR/reference (8–32 letters or numbers).');return;}
     busy=true;render();
@@ -28,7 +49,7 @@ if(form){
       const prior=await getDocs(query(collection(db,'paymentRequests'),where('uid','==',user.uid),where('utr','==',utr),limit(1)));
       if(!prior.empty){say('This UTR has already been submitted from your account.');return;}
       await addDoc(collection(db,'paymentRequests'),{uid:user.uid,email:user.email||'',name:(user.displayName||user.email?.split('@')[0]||'Learner').slice(0,80),plan:select.value,amount:plan.amount,upiId:'8002836626@fam',utr,status:'submitted',createdAt:serverTimestamp()});
-      say('Request submitted. Your plan will activate after payment review.');form.reset();
+      say('Activation request received and marked UNVERIFIED. Access is not active until the UPI payment is checked and approved.');button.dataset.expired='true';if(paymentCountdownTimer){clearInterval(paymentCountdownTimer);paymentCountdownTimer=null;}if(document.getElementById('paymentQr'))document.getElementById('paymentQr').hidden=true;form.reset();
     }catch(error){console.error(error);say(error?.code==='permission-denied'?'Could not submit. This UTR may already be used, or the security rules are not deployed yet.':'Could not submit right now. Please try again.');}
     finally{busy=false;render();}
   });render();
