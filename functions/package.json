@@ -1,6 +1,6 @@
 {
   "name": "versantpro-backend",
-  "description": "Verified VersantPro leaderboard and profile backend",
+  "description": "VersantPro public-profile and payment backend",
   "main": "index.js",
   "engines": {"node": "20"},
   "dependencies": {

@@ -1,6 +1,6 @@
 # VersantPro payment-only overlay
 
-This ZIP is a **delta against the attached `VersantPro-main(3).zip` backup**, not a full replacement of the GitHub repository. It preserves the backed-up leaderboard/profile Cloud Functions by adding PhonePe exports in a separate `functions/phonepe.js` module and appending one `require` line to `functions/index.js`.
+This ZIP is a **delta against the attached `VersantPro-main(3).zip` backup**, not a full replacement of the GitHub repository. It preserves public-profile editing and adds PhonePe exports in a separate `functions/phonepe.js` module.
 
 ## Apply it
 
@@ -16,7 +16,7 @@ Updated from the attached backup: `.gitignore` (ignore dependencies), `_headers`
 
 Added: `functions/phonepe.js`, `functions/package-lock.json`, `premium.html`, `payment-return.html`, `js/payment-mock.js`, `js/payment-return.js`, and the payment setup/integration notes.
 
-No other practice module, authentication page, profile behavior, leaderboard behavior, or website redesign file is included.
+No practice module, authentication page, profile behavior, or website redesign was changed.
 
 ## Current scope and blockers
 

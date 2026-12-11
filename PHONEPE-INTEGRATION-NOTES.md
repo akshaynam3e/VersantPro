@@ -29,6 +29,6 @@ Documentation reviewed on 2026-12-06. Verify the contract against the merchant a
 - The project has no `.firebaserc`; do not deploy until the correct dedicated staging project is selected and confirmed.
 - Payment integration files are sandbox-first. No PhonePe credentials are included, no live payment is possible from the current checkout until secrets and webhook configuration are properly set, and no deployment has occurred.
 - Firestore rules permit a user to read only their own entitlement document and deny client writes to billing orders and entitlements. Callables authenticate UID and verify order ownership.
-- No practice quotas or Premium feature enforcement exist yet. `dailyXP` is only a leaderboard scoring cap.
+- No practice quotas or Premium feature enforcement exist yet.
 - The YouPI-PG README describes that project as experimental and not certified, audited, or production-ready; it is not used here.
 - For detailed secret setup, failure recovery, staging instructions, and go-live blockers, see `PHONEPE-SETUP.md`.
