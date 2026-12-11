@@ -13,19 +13,19 @@ if(button&&message&&root){
   function say(text){message.textContent=text;}
   function render(){
     button.disabled=busy||!!signedInUser&&!premium;
-    button.textContent=busy?'Opening secure checkout…':!signedInUser?'Sign in to continue':!premium?'Payments are not configured yet':premium.active?'Renew for another month':'Continue to PhonePe — ₹79';
+    button.textContent=busy?'Opening secure checkout…':!signedInUser?'Sign in to continue':!premium?'Payment is not available yet':premium.active?'Renew for another month':'Continue to payment';
   }
   onAuthStateChanged(auth,async user=>{
     signedInUser=user;
-    if(!user){premium=null;say('Sign in to check Premium status and continue.');render();return;}
-    try{const result=await getStatus();premium=result.data;say(premium.active?`Premium is active until ${new Date(premium.expiresAt).toLocaleDateString()}. Renew manually whenever you are ready.`:'₹79 for one month. Renewal is manual; no automatic charge.');}
+    if(!user){premium=null;say('Sign in to choose Plus.');render();return;}
+    try{const result=await getStatus();premium=result.data;say(premium.active?`Plus is active until ${new Date(premium.expiresAt).toLocaleDateString()}. Renew manually whenever you are ready.`:'One month of Plus. Renew manually whenever you choose.');}
     catch(e){premium=null;say('Could not check payment setup right now. Please refresh or try again shortly.');}
     render();
   });
   button.addEventListener('click',async()=>{
     if(!signedInUser){location.assign('login.html');return;}
     if(busy)return;
-    busy=true;render();say('Creating a secure ₹79 PhonePe order…');
+    busy=true;render();say('Opening secure payment…');
     try{
       const result=await createOrder();
       const url=result.data?.redirectUrl;
@@ -34,7 +34,7 @@ if(button&&message&&root){
       window.location.assign(url);
     }catch(error){
       console.error('Checkout initiation failed',error);
-      say(error?.code==='functions/unauthenticated'?'Your sign-in expired. Sign in again, then retry.':'Checkout is not available right now. No Premium access was changed. Please try again later.');
+      say(error?.code==='functions/unauthenticated'?'Your sign-in expired. Sign in again, then retry.':'Checkout is not available right now. Your access has not changed. Please try again later.');
       busy=false;render();
     }
   });
