@@ -2,6 +2,10 @@ import { auth, db } from './firebase.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
+document.querySelectorAll('[data-start-payment]').forEach(button=>button.addEventListener('click',()=>{const plan=document.getElementById('manualPlan');const modal=document.getElementById('manualPaymentModal');if(plan&&modal){plan.value=button.dataset.startPayment;modal.hidden=false;}}));
+const closePaymentModal=document.getElementById('closeManualPayment');
+if(closePaymentModal)closePaymentModal.addEventListener('click',()=>{document.getElementById('manualPaymentModal').hidden=true;});
+
 const plans={plus:{amount:79,label:'Plus'},pro:{amount:149,label:'Pro'}};
 const form=document.getElementById('manualPaymentForm');
 if(form){
