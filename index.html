@@ -57,6 +57,7 @@
   <meta name="twitter:image" content="https://versantpro.in/icon.png">
   <meta name="twitter:title" content="VersantPro — English Fluency Practice">
   <meta name="twitter:description" content="Practice English fluency with VersantPro.">
+  <link rel="stylesheet" href="css/prebook.css">
 </head>
 <body>
     <main class="shell">
@@ -126,5 +127,6 @@
         check.addEventListener('click',()=>{const words=answer.value.trim().split(/\s+/).filter(Boolean);const text=answer.value.toLowerCase();const hasReason=/(because|since|therefore|reason|as a result)/.test(text);const hasExample=/(for example|such as|for instance|e\.g\.)/.test(text);if(!words.length){result.textContent='Add or speak an answer first, then check its structure.'}else if(words.length<25){result.textContent='Good start. Try expanding to 25+ words with a position, reason, and concrete example.'}else if(hasReason&&hasExample){result.textContent='Strong structure detected: position + reasoning + example. Now practise saying it with fewer pauses.'}else{result.textContent='Your answer has length. Add a clear reason and a specific example to make the idea easier to follow.'}});
         document.querySelectorAll('[data-score]').forEach(input=>input.addEventListener('input',e=>e.target.nextElementSibling.textContent=e.target.value));
     </script>
+  <script type="module" src="js/prebook.js"></script>
 </body>
 </html>

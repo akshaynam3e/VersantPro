@@ -1,6 +1,26 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isPrebookAdmin() {
+      return request.auth != null && request.auth.token.email in [
+        'versantpro.in@gmail.com',
+        'akshaylaheri20@gmail.com'
+      ];
+    }
+    match /prebookInterests/{interestId} {
+      allow get: if isPrebookAdmin() || (request.auth != null &&
+        (interestId == request.auth.uid + '_plus' || interestId == request.auth.uid + '_pro'));
+      allow list: if isPrebookAdmin();
+      allow create: if request.auth != null &&
+        request.resource.data.keys().hasOnly(['uid', 'email', 'plan', 'createdAt']) &&
+        request.resource.data.keys().hasAll(['uid', 'email', 'plan', 'createdAt']) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.plan in ['plus', 'pro'] &&
+        request.resource.data.createdAt == request.time &&
+        interestId == request.auth.uid + '_' + request.resource.data.plan;
+      allow update, delete: if false;
+    }
     match /publicProfiles/{uid} {
       allow read: if true;
       allow write: if false;

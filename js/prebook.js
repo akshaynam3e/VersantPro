@@ -1,0 +1,21 @@
+import {auth,db} from './firebase.js';
+import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {doc,getDoc,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const AUTO_KEY='versantpro_prebook_popup_seen_v1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const modal=document.createElement('div');
+modal.className='prebook-backdrop';modal.hidden=true;modal.innerHTML=`<section class="prebook-modal" role="dialog" aria-modal="true" aria-labelledby="prebookTitle"><button class="prebook-close" type="button" aria-label="Close">×</button><div class="prebook-eyebrow">Coming soon · Tell us what you want</div><h2 id="prebookTitle">More insight for your practice</h2><p class="prebook-intro">We’re planning Plus and Pro options. See the proposed features and register interest—there is no charge and no subscription from prebooking.</p><div class="prebook-options"><article class="prebook-card"><h3>Plus</h3><ul><li>Skill-wise speaking, reading, listening, and writing insights</li><li>Longer progress history and saved mistakes</li><li>Focused revision recommendations</li></ul><button type="button" class="prebook-action" data-prebook-plan="plus">Prebook Plus interest</button></article><article class="prebook-card"><h3>Pro</h3><ul><li>Everything planned for Plus</li><li>Timed mock tests and focused practice sets</li><li>Expanded progress insights and revision tools</li></ul><button type="button" class="prebook-action pro" data-prebook-plan="pro">Prebook Pro interest</button></article></div><p class="prebook-note">Planned features and prices may change before launch. Prebooking records interest only—no payment is taken. Your signed-in email and selected plan will be visible to the VersantPro admin team so they can measure interest and share launch updates.</p><p class="prebook-status" role="status" aria-live="polite"></p><p class="prebook-signin" hidden>Sign in to record your interest. <a href="login.html">Sign in</a></p></section>`;
+document.body.appendChild(modal);
+const status=modal.querySelector('.prebook-status'),signin=modal.querySelector('.prebook-signin');
+function showModal(){try{sessionStorage.setItem(AUTO_KEY,'1')}catch{}modal.hidden=false;modal.querySelector('.prebook-close').focus()}
+function hideModal(){modal.hidden=true}
+modal.querySelector('.prebook-close').addEventListener('click',hideModal);
+modal.addEventListener('click',e=>{if(e.target===modal)hideModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)hideModal()});
+document.getElementById('showPrebookBanner')?.addEventListener('click',showModal);
+async function signedInUser(){if(auth.currentUser)return auth.currentUser;return await new Promise(resolve=>{let stop=()=>{};stop=onAuthStateChanged(auth,user=>{stop();resolve(user)})})}
+async function submitInterest(plan,button){status.textContent='';signin.hidden=true;button.disabled=true;try{const user=await signedInUser();if(!user){signin.hidden=false;status.textContent='';return}const ref=doc(db,'prebookInterests',`${user.uid}_${plan}`);const previous=await getDoc(ref);if(previous.exists()){status.textContent=`Your ${plan.toUpperCase()} interest is already registered. Thank you.`;return}await setDoc(ref,{uid:user.uid,email:user.email||'',plan,createdAt:serverTimestamp()});status.textContent=`Thanks—your interest in ${plan.toUpperCase()} has been recorded. No payment was taken.`}catch(error){console.error('Prebook interest submission failed',error);status.textContent='Could not record your interest right now. Please try again later.'}finally{button.disabled=false}}
+modal.addEventListener('click',e=>{const button=e.target.closest('[data-prebook-plan]');if(button)submitInterest(button.dataset.prebookPlan,button)});
+document.querySelectorAll('[data-prebook-plan]').forEach(button=>{if(!modal.contains(button))button.addEventListener('click',()=>{showModal();const inside=modal.querySelector(`[data-prebook-plan="${button.dataset.prebookPlan}"]`);if(inside)submitInterest(inside.dataset.prebookPlan,inside)})});
+try{if(!sessionStorage.getItem(AUTO_KEY))setTimeout(showModal,1200)}catch{setTimeout(showModal,1200)}
