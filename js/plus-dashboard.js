@@ -1,5 +1,5 @@
 import { db } from './firebase.js';
-import { collection, getDocs, orderBy, query } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { collection, getDocs, limit, orderBy, query } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const skills = ['speaking', 'reading', 'listening', 'writing'];
 const nextPractice = { speaking: ['conversation.html', 'Conversation'], reading: ['passage.html', 'Passage'], listening: ['dictation.html', 'Dictation'], writing: ['fill-in-the-blanks.html', 'Fill in the blanks'] };
@@ -45,6 +45,29 @@ export async function loadPlusDashboard(user) {
       const when = date && Number.isFinite(date.getTime()) ? date.toLocaleString() : 'Just recorded';
       return `<div class="entry"><b>${esc(attempt.module)} · ${esc(attempt.skill)}</b><small>${Math.max(0,Math.min(100,Number(attempt.score)||0))}%<br>${esc(when)}</small></div>`;
     }).join('') : 'Your member history begins with the first completed practice attempt after this update.';
+
+    const proLatest = document.getElementById('proLatestResult');
+    if (proLatest && document.body.classList.contains('is-pro')) {
+      try {
+        const mockSnapshot = await getDocs(query(collection(db, 'premiumPractice', user.uid, 'mockTests'), orderBy('createdAt', 'desc'), limit(2)));
+        if (!mockSnapshot.empty) {
+          const latest = mockSnapshot.docs[0].data();
+          const names = { jumble:'Jumble Words', repeat:'Repeat', conversation:'Conversation', dictation:'Dictation', blanks:'Fill in the Blanks', passage:'Passage' };
+          const target = latest.weakestSection || 'dictation';
+          const links = { jumble:'jumble-words.html', repeat:'repeat.html', conversation:'conversation.html', dictation:'dictation.html', blanks:'fill-in-the-blanks.html', passage:'passage.html' };
+          let trend = 'This is your first recorded mock; take another later to compare progress.';
+          if (mockSnapshot.docs.length > 1) {
+            const previous = Number(mockSnapshot.docs[1].data().totalScore) || 0;
+            const change = Math.round((Number(latest.totalScore) || 0) - previous);
+            trend = change > 0 ? `Up ${change} points from your previous mock.` : change < 0 ? `Down ${Math.abs(change)} points from your previous mock.` : 'Same overall score as your previous mock.';
+          }
+          proLatest.innerHTML = `Your latest mock readiness: <b>${Math.max(0,Math.min(100,Number(latest.totalScore)||0))}%</b>. ${esc(trend)} Your focus area is <b>${esc(names[target] || target)}</b>. ${esc(latest.recommendation || 'Try one focused practice session, then take another mock.')} <a href="${links[target] || 'pro-mock-test.html'}">Practice this section →</a>`;
+        }
+      } catch (mockError) {
+        console.warn('Could not load the latest Pro mock result', mockError?.code || mockError);
+        proLatest.textContent = 'Complete a Pro mock test to get a personal section recommendation here.';
+      }
+    }
   } catch (caught) {
     console.error('Could not load Plus practice data', caught);
     error.hidden = false;

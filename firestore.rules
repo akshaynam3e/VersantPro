@@ -86,6 +86,13 @@ service cloud.firestore {
         get(/databases/$(database)/documents/premiumEntitlements/$(uid)).data.expiresAt is timestamp &&
         get(/databases/$(database)/documents/premiumEntitlements/$(uid)).data.expiresAt > request.time;
     }
+    function hasActivePro(uid) {
+      return isOwner(uid) &&
+        exists(/databases/$(database)/documents/premiumEntitlements/$(uid)) &&
+        get(/databases/$(database)/documents/premiumEntitlements/$(uid)).data.plan == 'pro' &&
+        get(/databases/$(database)/documents/premiumEntitlements/$(uid)).data.expiresAt is timestamp &&
+        get(/databases/$(database)/documents/premiumEntitlements/$(uid)).data.expiresAt > request.time;
+    }
     match /premiumPractice/{uid}/attempts/{attemptId} {
       allow get, list: if hasActivePlus(uid);
       allow create: if hasActivePlus(uid) &&
@@ -98,6 +105,35 @@ service cloud.firestore {
         request.resource.data.maxScore is int && request.resource.data.maxScore >= 1 && request.resource.data.maxScore <= 100 &&
         request.resource.data.mistakes is list && request.resource.data.mistakes.size() <= 30 &&
         request.resource.data.suggestion is string && request.resource.data.suggestion.size() <= 500 &&
+        request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+    match /premiumPractice/{uid}/mockTests/{testId} {
+      allow get, list: if hasActivePro(uid);
+      allow create: if hasActivePro(uid) &&
+        request.resource.data.keys().hasOnly(['uid','questionCount','answeredCount','totalScore','sectionScores','sectionErrors','weakestSection','strongestSection','readinessBand','recommendation','elapsedSeconds','createdAt']) &&
+        request.resource.data.keys().hasAll(['uid','questionCount','answeredCount','totalScore','sectionScores','sectionErrors','weakestSection','strongestSection','readinessBand','recommendation','elapsedSeconds','createdAt']) &&
+        request.resource.data.uid == uid && request.resource.data.questionCount == 63 &&
+        request.resource.data.answeredCount is int && request.resource.data.answeredCount >= 0 && request.resource.data.answeredCount <= 63 &&
+        request.resource.data.totalScore is int && request.resource.data.totalScore >= 0 && request.resource.data.totalScore <= 100 &&
+        request.resource.data.sectionScores is map && request.resource.data.sectionScores.keys().hasAll(['jumble','repeat','conversation','dictation','blanks','passage']) && request.resource.data.sectionScores.keys().hasOnly(['jumble','repeat','conversation','dictation','blanks','passage']) &&
+        request.resource.data.sectionScores.jumble is int && request.resource.data.sectionScores.jumble >= 0 && request.resource.data.sectionScores.jumble <= 100 &&
+        request.resource.data.sectionScores.repeat is int && request.resource.data.sectionScores.repeat >= 0 && request.resource.data.sectionScores.repeat <= 100 &&
+        request.resource.data.sectionScores.conversation is int && request.resource.data.sectionScores.conversation >= 0 && request.resource.data.sectionScores.conversation <= 100 &&
+        request.resource.data.sectionScores.dictation is int && request.resource.data.sectionScores.dictation >= 0 && request.resource.data.sectionScores.dictation <= 100 &&
+        request.resource.data.sectionScores.blanks is int && request.resource.data.sectionScores.blanks >= 0 && request.resource.data.sectionScores.blanks <= 100 &&
+        request.resource.data.sectionScores.passage is int && request.resource.data.sectionScores.passage >= 0 && request.resource.data.sectionScores.passage <= 100 &&
+        request.resource.data.sectionErrors is map && request.resource.data.sectionErrors.keys().hasAll(['jumble','repeat','conversation','dictation','blanks','passage']) && request.resource.data.sectionErrors.keys().hasOnly(['jumble','repeat','conversation','dictation','blanks','passage']) &&
+        request.resource.data.sectionErrors.jumble is int && request.resource.data.sectionErrors.jumble >= 0 && request.resource.data.sectionErrors.jumble <= 11 &&
+        request.resource.data.sectionErrors.repeat is int && request.resource.data.sectionErrors.repeat >= 0 && request.resource.data.sectionErrors.repeat <= 11 &&
+        request.resource.data.sectionErrors.conversation is int && request.resource.data.sectionErrors.conversation >= 0 && request.resource.data.sectionErrors.conversation <= 11 &&
+        request.resource.data.sectionErrors.dictation is int && request.resource.data.sectionErrors.dictation >= 0 && request.resource.data.sectionErrors.dictation <= 11 &&
+        request.resource.data.sectionErrors.blanks is int && request.resource.data.sectionErrors.blanks >= 0 && request.resource.data.sectionErrors.blanks <= 11 &&
+        request.resource.data.sectionErrors.passage is int && request.resource.data.sectionErrors.passage >= 0 && request.resource.data.sectionErrors.passage <= 11 &&
+        request.resource.data.weakestSection in ['jumble','repeat','conversation','dictation','blanks','passage'] && request.resource.data.strongestSection in ['jumble','repeat','conversation','dictation','blanks','passage'] &&
+        request.resource.data.readinessBand in ['Strong practice readiness','Developing practice readiness','Early practice stage'] &&
+        request.resource.data.recommendation is string && request.resource.data.recommendation.size() <= 500 &&
+        request.resource.data.elapsedSeconds is int && request.resource.data.elapsedSeconds >= 0 && request.resource.data.elapsedSeconds <= 7200 &&
         request.resource.data.createdAt == request.time;
       allow update, delete: if false;
     }
