@@ -1,6 +1,6 @@
 import { auth, db } from './firebase.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { addDoc, collection, doc, getDoc, getDocs, limit, query, runTransaction, serverTimestamp, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const paymentPlans={plus:{amount:79,image:'plus-qr.jpg'},pro:{amount:149,image:'pro-qr.jpg'}};
 const paymentModal=document.getElementById('manualPaymentModal');
@@ -66,8 +66,8 @@ if(adminPanel){
     if(!current||!ADMIN_EMAILS.includes(current.email))return;
     note.textContent='Loading requests…';
     try{
-      const snap=await getDocs(query(collection(db,'paymentRequests'),orderBy('createdAt','desc'),limit(100)));
-      requests=snap.docs.map(d=>({id:d.id,...d.data()}));render();note.textContent=`Showing the latest ${requests.length} requests.`;
+      const snap=await getDocs(collection(db,'paymentRequests'));
+      requests=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));render();note.textContent=`Loaded all ${requests.length} payment requests.`;
     }catch(error){console.error(error);note.textContent=`Could not load payment requests (${error?.code||'unknown'}). Check Firestore rules and indexes.`;}
   }
   function render(){

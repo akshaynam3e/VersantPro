@@ -42,6 +42,43 @@ service cloud.firestore {
     match /xpTransactions/{transactionId} { allow read, write: if false; }
     match /achievements/{achievementId} { allow read: if signedIn() && resource.data.uid == request.auth.uid; allow write: if false; }
     match /billingOrders/{orderId} { allow read, write: if false; }
+    match /feedback/{feedbackId} {
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly(['message','category','rating','moderationStatus','moderationReasons','submittedBy','submittedEmail','submittedName','createdAt','userAgent']) &&
+        request.resource.data.keys().hasAll(['message','category','rating','moderationStatus','moderationReasons','submittedBy','submittedEmail','submittedName','createdAt','userAgent']) &&
+        request.resource.data.message is string && request.resource.data.message.size() >= 20 && request.resource.data.message.size() <= 3000 &&
+        request.resource.data.category in ['content','bug','suggestion','accessibility','other'] &&
+        request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5 &&
+        request.resource.data.moderationStatus == 'approved' && request.resource.data.moderationReasons is list && request.resource.data.moderationReasons.size() == 0 &&
+        request.resource.data.submittedBy == request.auth.uid &&
+        request.resource.data.submittedEmail is string && request.resource.data.submittedName is string &&
+        request.resource.data.createdAt == request.time && request.resource.data.userAgent is string && request.resource.data.userAgent.size() <= 240;
+      allow update: if isAdmin() && resource.data.moderationStatus == 'approved' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['moderationStatus','reviewedBy','reviewedAt']) &&
+        request.resource.data.keys().hasOnly(['message','category','rating','moderationStatus','moderationReasons','submittedBy','submittedEmail','submittedName','createdAt','userAgent','reviewedBy','reviewedAt']) &&
+        request.resource.data.moderationStatus == 'reviewed' && request.resource.data.reviewedBy == request.auth.uid && request.resource.data.reviewedAt == request.time;
+    }
+    function validQuestion(d) {
+      return d.keys().hasAll(['section','prompt','answer','phrases','keyIdeas','difficulty','tags','status','createdAt','updatedAt','createdBy','updatedBy']) &&
+        d.section in ['jumble','repeat','conversation','dictation','blanks','passage'] &&
+        d.prompt is string && d.prompt.size() > 0 && d.prompt.size() <= 6000 &&
+        d.answer is string && d.answer.size() <= 3000 && d.phrases is list && d.phrases.size() <= 4 &&
+        d.keyIdeas is list && d.keyIdeas.size() <= 100 &&
+        d.difficulty in ['Beginner','Intermediate','Advanced'] && d.tags is list && d.tags.size() <= 30 &&
+        d.status in ['draft','published','archived'];
+    }
+    match /questions/{questionId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && validQuestion(request.resource.data) &&
+        request.resource.data.keys().hasOnly(['section','prompt','answer','phrases','keyIdeas','difficulty','tags','status','createdAt','updatedAt','createdBy','updatedBy']) &&
+        request.resource.data.createdBy == request.auth.uid && request.resource.data.updatedBy == request.auth.uid &&
+        request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin() && validQuestion(request.resource.data) &&
+        request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['section','prompt','answer','phrases','keyIdeas','difficulty','tags','status','updatedAt','updatedBy']);
+      allow delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
