@@ -227,7 +227,7 @@ body{min-height:100vh;color:var(--ink);background:linear-gradient(135deg,#edf5fb
 <main class="home-shell">
 <header class="home-topbar">
     <div class="brand"><div class="brand-mark">V</div><div><div class="brand-name">VersantPro</div><div class="brand-subtitle">Secure English fluency practice</div></div></div>
-    <div style="display:flex;gap:8px"><a class="profile-btn" href="premium.html" style="text-decoration:none">Plans</a><button class="profile-btn" id="profileBtn" onclick="location.href='profile.html'">Profile</button></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="profile-btn" data-plan-label aria-live="polite">Checking plan…</span><a class="profile-btn" href="premium.html" data-plan-link="plans" style="text-decoration:none">Explore Plus and Pro</a><button class="profile-btn" id="profileBtn" onclick="location.href='profile.html'">Profile</button></div>
 </header>
 <section class="title">
     <div class="eyebrow">Professional assessment workspace</div>
@@ -368,6 +368,7 @@ document.documentElement.classList.remove('auth-check-pending');
 </script>
 
 
+  <script type="module" src="js/plan-entry.js"></script>
 </body>
 
 <footer class="footer">

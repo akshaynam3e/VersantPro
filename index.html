@@ -64,7 +64,7 @@
         <header class="topbar">
             <a class="brand" href="home.html"><span class="mark">V</span><span><strong>VersantPro</strong><small>English fluency practice lab</small></span></a>
             <nav class="nav" aria-label="Main navigation">
-                <a href="#skills">Skills</a><a href="#method">Method</a><a href="about.html">About</a><a href="home.html" class="button primary">Start practice</a>
+                <a href="#skills">Skills</a><a href="#method">Method</a><a href="about.html">About</a><span class="button" data-plan-label>Checking plan…</span><a href="home.html" class="button primary" data-plan-link>Start practice</a>
             </nav>
         </header>
 
@@ -73,7 +73,7 @@
                 <div class="eyebrow">A sharper way to practise English</div>
                 <h1>Fluency is easy to claim. <em>Harder to prove.</em></h1>
                 <p class="lead">Train the skills that show up when you have no time to translate in your head: clear pronunciation, fast listening, accurate recall, useful vocabulary, and confident responses.</p>
-                <div class="hero-actions"><a class="button primary" href="home.html">Enter the practice lab →</a><a class="button" href="#challenge">Try a 60-second challenge</a></div>
+                <div class="hero-actions"><a class="button primary" href="home.html" data-plan-link>Enter the practice lab →</a><a class="button" href="#challenge">Try a 60-second challenge</a></div>
                 <div class="trust-row"><strong>Independent practice resource</strong><span>•</span><span>No score promises. Just focused reps.</span></div>
             </div>
             <aside class="challenge" id="challenge" aria-label="One-minute fluency challenge">
@@ -128,5 +128,6 @@
         document.querySelectorAll('[data-score]').forEach(input=>input.addEventListener('input',e=>e.target.nextElementSibling.textContent=e.target.value));
     </script>
   <script type="module" src="js/prebook.js"></script>
+  <script type="module" src="js/plan-entry.js"></script>
 </body>
 </html>

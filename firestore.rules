@@ -79,6 +79,28 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['section','prompt','answer','phrases','keyIdeas','difficulty','tags','status','updatedAt','updatedBy']);
       allow delete: if false;
     }
+    function hasActivePlus(uid) {
+      return isOwner(uid) &&
+        exists(/databases/$(database)/documents/premiumEntitlements/$(uid)) &&
+        get(/databases/$(database)/documents/premiumEntitlements/$(uid)).data.plan in ['plus','pro'] &&
+        get(/databases/$(database)/documents/premiumEntitlements/$(uid)).data.expiresAt is timestamp &&
+        get(/databases/$(database)/documents/premiumEntitlements/$(uid)).data.expiresAt > request.time;
+    }
+    match /premiumPractice/{uid}/attempts/{attemptId} {
+      allow get, list: if hasActivePlus(uid);
+      allow create: if hasActivePlus(uid) &&
+        request.resource.data.keys().hasOnly(['uid','skill','module','score','maxScore','mistakes','suggestion','createdAt']) &&
+        request.resource.data.keys().hasAll(['uid','skill','module','score','maxScore','mistakes','suggestion','createdAt']) &&
+        request.resource.data.uid == uid &&
+        request.resource.data.skill in ['speaking','reading','listening','writing'] &&
+        request.resource.data.module in ['jumble','repeat','conversation','dictation','blanks','passage'] &&
+        request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score <= 100 &&
+        request.resource.data.maxScore is int && request.resource.data.maxScore >= 1 && request.resource.data.maxScore <= 100 &&
+        request.resource.data.mistakes is list && request.resource.data.mistakes.size() <= 30 &&
+        request.resource.data.suggestion is string && request.resource.data.suggestion.size() <= 500 &&
+        request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }

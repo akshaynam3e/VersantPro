@@ -1,0 +1,91 @@
+import { auth, db } from './firebase.js';
+import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const rank = { free: 0, plus: 1, pro: 2 };
+
+export function getSignedInUser() {
+  return new Promise(resolve => {
+    let unsubscribe = () => {};
+    unsubscribe = onAuthStateChanged(auth, user => {
+      unsubscribe();
+      resolve(user);
+    }, () => resolve(null));
+  });
+}
+
+export async function readPlan(user) {
+  if (!user) return { plan: 'free', active: false, expiresAt: null, user: null };
+  const snapshot = await getDoc(doc(db, 'premiumEntitlements', user.uid));
+  if (!snapshot.exists()) return { plan: 'free', active: false, expiresAt: null, user };
+  const data = snapshot.data();
+  const expiresAt = data.expiresAt?.toDate ? data.expiresAt.toDate() : new Date(data.expiresAt);
+  const active = ['plus', 'pro'].includes(data.plan) && Number.isFinite(expiresAt.getTime()) && expiresAt.getTime() > Date.now();
+  return { plan: active ? data.plan : 'free', recordedPlan: data.plan || null, active, expiresAt: Number.isFinite(expiresAt.getTime()) ? expiresAt : null, user };
+}
+
+export function hasPlan(access, required = 'plus') {
+  return Boolean(access?.active && (rank[access.plan] || 0) >= (rank[required] || 0));
+}
+
+export async function guardPaidPage(required = 'plus') {
+  document.documentElement.classList.add('plan-checking');
+  const showError = message => {
+    document.documentElement.classList.remove('plan-checking');
+    const error = document.getElementById('accessError');
+    if (error) { error.hidden = false; error.textContent = message; }
+    return null;
+  };
+  const user = await getSignedInUser();
+  if (!user) {
+    location.replace('login.html');
+    return null;
+  }
+  let access;
+  try { access = await readPlan(user); }
+  catch (error) {
+    console.error('Could not check plan entitlement', error);
+    return showError('We could not verify your plan right now. Check your connection and try again.');
+  }
+  if (!hasPlan(access, required)) {
+    location.replace(access.recordedPlan ? 'home.html?reason=expired' : 'home.html?reason=plan-required');
+    return null;
+  }
+  document.documentElement.classList.remove('plan-checking');
+  const planName = document.getElementById('activePlanName');
+  if (planName) planName.textContent = access.plan.toUpperCase();
+  const expires = document.getElementById('activePlanExpiry');
+  if (expires) expires.textContent = access.expiresAt ? access.expiresAt.toLocaleDateString(undefined, { dateStyle: 'long' }) : '—';
+  const proOnly = document.querySelectorAll('[data-pro-only]');
+  proOnly.forEach(element => { element.hidden = access.plan !== 'pro'; });
+  const tierMessage = document.getElementById('tierMessage');
+  if (tierMessage) tierMessage.textContent = access.plan === 'pro' ? 'Your Pro plan includes every Plus benefit.' : 'Your Plus plan is active.';
+  const expiryWatch = window.setInterval(() => {
+    if (!access.expiresAt || access.expiresAt.getTime() <= Date.now()) {
+      window.clearInterval(expiryWatch);
+      location.replace('home.html?reason=expired');
+    }
+  }, 30000);
+  return access;
+}
+
+export async function updatePlanEntry() {
+  const labels = [...document.querySelectorAll('[data-plan-label]')];
+  const links = [...document.querySelectorAll('[data-plan-link]')];
+  try {
+    const access = await readPlan(await getSignedInUser());
+    labels.forEach(el => { el.textContent = access.active ? `${access.plan.toUpperCase()} active` : 'Free plan'; });
+    links.forEach(el => {
+      const mode = el.dataset.planLink || 'practice';
+      el.href = access.active ? 'plan-home.html' : (mode === 'plans' ? 'premium.html' : 'home.html');
+      el.textContent = access.active ? `Open ${access.plan.toUpperCase()} workspace` : (mode === 'plans' ? 'Explore Plus and Pro' : 'Start free practice');
+      el.setAttribute('aria-label', access.active ? `Open your ${access.plan} workspace` : (mode === 'plans' ? 'Explore Plus and Pro plans' : 'Start free practice'));
+    });
+    return access;
+  } catch (error) {
+    console.error('Could not check plan for entry page', error);
+    labels.forEach(el => { el.textContent = 'Plan check unavailable'; });
+    links.forEach(el => { el.href = 'home.html'; el.textContent = 'Continue free practice'; });
+    return null;
+  }
+}

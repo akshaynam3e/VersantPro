@@ -26,18 +26,21 @@ window.addEventListener('pageshow',function(event){if(event.persisted){document.
 <header class="topbar"><div class="brand"><div class="brand-mark">V</div><div><h1>VersantPro</h1><p>Personal learning profile</p></div></div><button class="back-btn" id="backBtn">← Back to dashboard</button></header>
 <section class="heading"><div class="eyebrow">Your account</div><h2>Account profile</h2><p>Manage your account details and public profile settings.</p></section>
 <section class="grid"><article class="card identity"><div class="identity-top"><div class="avatar" id="avatar">—</div><div><h3 id="name">Loading profile...</h3><small id="accountState">Authenticating account</small></div></div><div class="details"><div class="detail"><label>Email</label><strong id="email">—</strong></div><div class="detail"><label>User ID</label><strong id="uid">—</strong></div><div class="detail"><label>Account created</label><strong id="created">—</strong></div><div class="detail"><label>Last login</label><strong id="lastlogin">—</strong></div></div><div class="secure-note"><b>Private learner record</b>Only your authenticated account details are shown here.</div><button class="logout-btn" id="logoutBtn" style="margin-top:18px;width:100%">Log out</button></article></section>
+<section class="card" style="margin-top:22px;padding:24px" aria-labelledby="membershipHeading"><h3 id="membershipHeading" style="color:var(--navy);font-size:18px">Your plan</h3><p id="membershipStatus" role="status" style="margin-top:8px;color:var(--muted);font-size:13px;line-height:1.6">Checking your plan…</p><a id="membershipLink" href="premium.html" style="display:inline-block;margin-top:12px;color:var(--blue);font-size:13px;font-weight:800">Explore Plus and Pro</a></section>
 
 </main>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const firebaseConfig={apiKey:"AIzaSyASKI0u0KBCPz0vg5ro0XhJlSSuWxrW8OU",authDomain:"versantpro-7a2af.firebaseapp.com",projectId:"versantpro-7a2af",storageBucket:"versantpro-7a2af.firebasestorage.app",messagingSenderId:"1032992540620",appId:"1:1032992540620:web:49d9ff4238223a08edff69",measurementId:"G-TN5TJE64YZ"};
-const app=initializeApp(firebaseConfig),auth=getAuth(app);
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id);
 function formatDate(value){if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});}
 $('backBtn').addEventListener('click',()=>location.href='index.html');
 $('logoutBtn').addEventListener('click',async()=>{try{await signOut(auth);location.href='login.html';}catch(error){console.error(error);}});
+async function loadMembership(user){const status=$('membershipStatus'),link=$('membershipLink');try{const snap=await getDoc(doc(db,'premiumEntitlements',user.uid));if(!snap.exists()){status.textContent='Free plan. Choose Plus or Pro to unlock member benefits.';link.textContent='View Plus and Pro plans';return;}const data=snap.data(),expiry=data.expiresAt?.toDate?data.expiresAt.toDate():new Date(data.expiresAt);if(!['plus','pro'].includes(data.plan)||!Number.isFinite(expiry.getTime())||expiry.getTime()<=Date.now()){status.textContent='Your previous plan has expired. Your account is now on the Free plan.';link.textContent='Renew Plus or choose Pro';return;}status.textContent=`${data.plan.toUpperCase()} is active until ${expiry.toLocaleDateString(undefined,{dateStyle:'long'})}. Access ends automatically on that date; renewal is manual.`;link.href='plan-home.html';link.textContent=`Open your ${data.plan.toUpperCase()} workspace`;}catch(error){console.error('Could not read plan status',error);status.textContent='Plan status could not be checked. Please try again when you are online.';link.textContent='Retry plan check';link.onclick=event=>{event.preventDefault();loadMembership(user)}}}
 onAuthStateChanged(auth,user=>{
   if(!user){if(new URLSearchParams(location.search).has('user')){document.documentElement.classList.remove('auth-check-pending');return;}location.replace('login.html');return;}
   document.documentElement.classList.remove('auth-check-pending');
@@ -47,6 +50,7 @@ onAuthStateChanged(auth,user=>{
   $('email').textContent=user.email||'—';$('uid').textContent=user.uid;
   $('created').textContent=formatDate(user.metadata.creationTime);
   $('lastlogin').textContent=formatDate(user.metadata.lastSignInTime);
+  loadMembership(user);
 });
 </script>
 </body>
