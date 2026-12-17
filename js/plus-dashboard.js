@@ -55,13 +55,19 @@ export async function loadPlusDashboard(user) {
           const names = { jumble:'Jumble Words', repeat:'Repeat', conversation:'Conversation', dictation:'Dictation', blanks:'Fill in the Blanks', passage:'Passage' };
           const target = latest.weakestSection || 'dictation';
           const links = { jumble:'jumble-words.html', repeat:'repeat.html', conversation:'conversation.html', dictation:'dictation.html', blanks:'fill-in-the-blanks.html', passage:'passage.html' };
+          const latestCount = Number(latest.questionCount) || 0;
           let trend = 'This is your first recorded mock; take another later to compare progress.';
           if (mockSnapshot.docs.length > 1) {
-            const previous = Number(mockSnapshot.docs[1].data().totalScore) || 0;
-            const change = Math.round((Number(latest.totalScore) || 0) - previous);
-            trend = change > 0 ? `Up ${change} points from your previous mock.` : change < 0 ? `Down ${Math.abs(change)} points from your previous mock.` : 'Same overall score as your previous mock.';
+            const previousMock = mockSnapshot.docs[1].data();
+            const previousCount = Number(previousMock.questionCount) || 0;
+            if (latestCount && latestCount === previousCount) {
+              const change = Math.round((Number(latest.totalScore) || 0) - (Number(previousMock.totalScore) || 0));
+              trend = change > 0 ? `Up ${change} points from your previous mock.` : change < 0 ? `Down ${Math.abs(change)} points from your previous mock.` : 'Same overall score as your previous mock.';
+            } else {
+              trend = `The mock now has ${latestCount || 'a different number of'} questions; take another one of this length for a fair comparison.`;
+            }
           }
-          proLatest.innerHTML = `Your latest mock readiness: <b>${Math.max(0,Math.min(100,Number(latest.totalScore)||0))}%</b>. ${esc(trend)} Your focus area is <b>${esc(names[target] || target)}</b>. ${esc(latest.recommendation || 'Try one focused practice session, then take another mock.')} <a href="${links[target] || 'pro-mock-test.html'}">Practice this section →</a>`;
+          proLatest.innerHTML = `Your latest ${latestCount || 'practice'}-question mock readiness: <b>${Math.max(0,Math.min(100,Number(latest.totalScore)||0))}%</b>. ${esc(trend)} Your focus area is <b>${esc(names[target] || target)}</b>. ${esc(latest.recommendation || 'Try one focused practice session, then take another mock.')} <a href="${links[target] || 'pro-mock-test.html'}">Practice this section →</a>`;
         }
       } catch (mockError) {
         console.warn('Could not load the latest Pro mock result', mockError?.code || mockError);

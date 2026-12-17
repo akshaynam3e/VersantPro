@@ -4,18 +4,38 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && request.auth.token.email in ['versantpro.in@gmail.com', 'akshaylaheri20@gmail.com']; }
     function validPlan(plan, amount) { return (plan == 'plus' && amount == 79) || (plan == 'pro' && amount == 149); }
+    function planRank(plan) { return plan == 'pro' ? 2 : (plan == 'plus' ? 1 : 0); }
     function validUtr(utr) { return utr is string && utr.matches('^[A-Z0-9]{8,32}$'); }
     function requestAfter(requestId) { return getAfter(/databases/$(database)/documents/paymentRequests/$(requestId)); }
     function refAfter(utr) { return getAfter(/databases/$(database)/documents/paymentReferences/$(utr)); }
     function entitlementAfter(uid) { return getAfter(/databases/$(database)/documents/premiumEntitlements/$(uid)); }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function validEntitlementWrite(uid) {
+      return request.resource.data.uid == uid &&
+        request.resource.data.keys().hasOnly(['uid','plan','purchasePlan','amount','startedAt','expiresAt','requestId','transactionRef','updatedBy']) &&
+        request.resource.data.keys().hasAll(['uid','plan','purchasePlan','amount','startedAt','expiresAt','requestId','transactionRef','updatedBy']) &&
+        request.resource.data.plan in ['plus','pro'] && request.resource.data.purchasePlan in ['plus','pro'] &&
+        planRank(request.resource.data.plan) >= planRank(request.resource.data.purchasePlan) &&
+        validPlan(request.resource.data.purchasePlan, request.resource.data.amount) &&
+        request.resource.data.startedAt == request.time && request.resource.data.expiresAt is timestamp &&
+        request.resource.data.expiresAt > request.time && request.resource.data.updatedBy == request.auth.token.email &&
+        requestAfter(request.resource.data.requestId).data.status == 'approved' &&
+        requestAfter(request.resource.data.requestId).data.uid == uid &&
+        requestAfter(request.resource.data.requestId).data.plan == request.resource.data.purchasePlan &&
+        requestAfter(request.resource.data.requestId).data.amount == request.resource.data.amount &&
+        requestAfter(request.resource.data.requestId).data.transactionRef == request.resource.data.transactionRef &&
+        refAfter(request.resource.data.transactionRef).data.requestId == request.resource.data.requestId;
+    }
+    function existingEntitlementIsActive() {
+      return resource.data.plan in ['plus','pro'] && resource.data.expiresAt is timestamp && resource.data.expiresAt > request.time;
+    }
 
     match /paymentRequests/{requestId} {
       allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid','email','name','plan','amount','upiId','utr','status','createdAt']) && request.resource.data.keys().hasAll(['uid','email','name','plan','amount','upiId','utr','status','createdAt']) && request.resource.data.uid == request.auth.uid && request.resource.data.email == request.auth.token.email && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80 && validPlan(request.resource.data.plan, request.resource.data.amount) && request.resource.data.upiId == '8002836626@fam' && validUtr(request.resource.data.utr) && request.resource.data.status == 'submitted' && request.resource.data.createdAt == request.time && !exists(/databases/$(database)/documents/paymentReferences/$(request.resource.data.utr));
       allow get, list: if isAdmin() || (isOwner(resource.data.uid) && resource.data.status in ['submitted','approved','rejected']);
       allow update: if isAdmin() && resource.data.status == 'submitted' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','approvedBy','approvedAt','transactionRef','reviewedBy','reviewedAt']) &&
         ((request.resource.data.status == 'rejected' && request.resource.data.keys().hasOnly(['uid','email','name','plan','amount','upiId','utr','status','createdAt','reviewedBy','reviewedAt']) && request.resource.data.reviewedBy == request.auth.token.email && request.resource.data.reviewedAt == request.time) ||
-         (request.resource.data.status == 'approved' && request.resource.data.keys().hasOnly(['uid','email','name','plan','amount','upiId','utr','status','createdAt','approvedBy','approvedAt','transactionRef']) && validPlan(resource.data.plan, resource.data.amount) && request.resource.data.approvedBy == request.auth.token.email && request.resource.data.approvedAt == request.time && request.resource.data.transactionRef == resource.data.utr && refAfter(resource.data.utr).data.requestId == requestId && refAfter(resource.data.utr).data.uid == resource.data.uid && entitlementAfter(resource.data.uid).data.requestId == requestId && entitlementAfter(resource.data.uid).data.plan == resource.data.plan && entitlementAfter(resource.data.uid).data.transactionRef == resource.data.utr));
+         (request.resource.data.status == 'approved' && request.resource.data.keys().hasOnly(['uid','email','name','plan','amount','upiId','utr','status','createdAt','approvedBy','approvedAt','transactionRef']) && validPlan(resource.data.plan, resource.data.amount) && request.resource.data.approvedBy == request.auth.token.email && request.resource.data.approvedAt == request.time && request.resource.data.transactionRef == resource.data.utr && refAfter(resource.data.utr).data.requestId == requestId && refAfter(resource.data.utr).data.uid == resource.data.uid && entitlementAfter(resource.data.uid).data.requestId == requestId && entitlementAfter(resource.data.uid).data.purchasePlan == resource.data.plan && entitlementAfter(resource.data.uid).data.transactionRef == resource.data.utr));
       allow delete: if false;
     }
     match /paymentReferences/{utr} {
@@ -26,7 +46,10 @@ service cloud.firestore {
     match /premiumEntitlements/{uid} {
       allow get: if isOwner(uid) || isAdmin();
       allow list: if isAdmin();
-      allow create, update: if isAdmin() && request.resource.data.uid == uid && request.resource.data.keys().hasOnly(['uid','plan','amount','startedAt','expiresAt','requestId','transactionRef','updatedBy']) && validPlan(request.resource.data.plan, request.resource.data.amount) && request.resource.data.startedAt == request.time && request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time && request.resource.data.expiresAt <= request.time + duration.value(32, 'd') && request.resource.data.updatedBy == request.auth.token.email && requestAfter(request.resource.data.requestId).data.status == 'approved' && requestAfter(request.resource.data.requestId).data.uid == uid && requestAfter(request.resource.data.requestId).data.plan == request.resource.data.plan && requestAfter(request.resource.data.requestId).data.amount == request.resource.data.amount && requestAfter(request.resource.data.requestId).data.transactionRef == request.resource.data.transactionRef && refAfter(request.resource.data.transactionRef).data.requestId == request.resource.data.requestId && ( !exists(/databases/$(database)/documents/premiumEntitlements/$(uid)) || resource.data.uid == uid );
+      allow create: if isAdmin() && validEntitlementWrite(uid) && request.resource.data.expiresAt <= request.time + duration.value(32, 'd');
+      allow update: if isAdmin() && validEntitlementWrite(uid) &&
+        ((existingEntitlementIsActive() && planRank(request.resource.data.plan) >= planRank(resource.data.plan) && request.resource.data.expiresAt > resource.data.expiresAt && request.resource.data.expiresAt <= resource.data.expiresAt + duration.value(32, 'd')) ||
+         (!existingEntitlementIsActive() && request.resource.data.expiresAt <= request.time + duration.value(32, 'd')));
       allow delete: if false;
     }
 
@@ -113,8 +136,8 @@ service cloud.firestore {
       allow create: if hasActivePro(uid) &&
         request.resource.data.keys().hasOnly(['uid','questionCount','answeredCount','totalScore','sectionScores','sectionErrors','weakestSection','strongestSection','readinessBand','recommendation','elapsedSeconds','createdAt']) &&
         request.resource.data.keys().hasAll(['uid','questionCount','answeredCount','totalScore','sectionScores','sectionErrors','weakestSection','strongestSection','readinessBand','recommendation','elapsedSeconds','createdAt']) &&
-        request.resource.data.uid == uid && request.resource.data.questionCount == 63 &&
-        request.resource.data.answeredCount is int && request.resource.data.answeredCount >= 0 && request.resource.data.answeredCount <= 63 &&
+        request.resource.data.uid == uid && request.resource.data.questionCount == 60 &&
+        request.resource.data.answeredCount is int && request.resource.data.answeredCount >= 0 && request.resource.data.answeredCount <= 60 &&
         request.resource.data.totalScore is int && request.resource.data.totalScore >= 0 && request.resource.data.totalScore <= 100 &&
         request.resource.data.sectionScores is map && request.resource.data.sectionScores.keys().hasAll(['jumble','repeat','conversation','dictation','blanks','passage']) && request.resource.data.sectionScores.keys().hasOnly(['jumble','repeat','conversation','dictation','blanks','passage']) &&
         request.resource.data.sectionScores.jumble is int && request.resource.data.sectionScores.jumble >= 0 && request.resource.data.sectionScores.jumble <= 100 &&
@@ -124,12 +147,12 @@ service cloud.firestore {
         request.resource.data.sectionScores.blanks is int && request.resource.data.sectionScores.blanks >= 0 && request.resource.data.sectionScores.blanks <= 100 &&
         request.resource.data.sectionScores.passage is int && request.resource.data.sectionScores.passage >= 0 && request.resource.data.sectionScores.passage <= 100 &&
         request.resource.data.sectionErrors is map && request.resource.data.sectionErrors.keys().hasAll(['jumble','repeat','conversation','dictation','blanks','passage']) && request.resource.data.sectionErrors.keys().hasOnly(['jumble','repeat','conversation','dictation','blanks','passage']) &&
-        request.resource.data.sectionErrors.jumble is int && request.resource.data.sectionErrors.jumble >= 0 && request.resource.data.sectionErrors.jumble <= 11 &&
-        request.resource.data.sectionErrors.repeat is int && request.resource.data.sectionErrors.repeat >= 0 && request.resource.data.sectionErrors.repeat <= 11 &&
-        request.resource.data.sectionErrors.conversation is int && request.resource.data.sectionErrors.conversation >= 0 && request.resource.data.sectionErrors.conversation <= 11 &&
-        request.resource.data.sectionErrors.dictation is int && request.resource.data.sectionErrors.dictation >= 0 && request.resource.data.sectionErrors.dictation <= 11 &&
-        request.resource.data.sectionErrors.blanks is int && request.resource.data.sectionErrors.blanks >= 0 && request.resource.data.sectionErrors.blanks <= 11 &&
-        request.resource.data.sectionErrors.passage is int && request.resource.data.sectionErrors.passage >= 0 && request.resource.data.sectionErrors.passage <= 11 &&
+        request.resource.data.sectionErrors.jumble is int && request.resource.data.sectionErrors.jumble >= 0 && request.resource.data.sectionErrors.jumble <= 10 &&
+        request.resource.data.sectionErrors.repeat is int && request.resource.data.sectionErrors.repeat >= 0 && request.resource.data.sectionErrors.repeat <= 10 &&
+        request.resource.data.sectionErrors.conversation is int && request.resource.data.sectionErrors.conversation >= 0 && request.resource.data.sectionErrors.conversation <= 10 &&
+        request.resource.data.sectionErrors.dictation is int && request.resource.data.sectionErrors.dictation >= 0 && request.resource.data.sectionErrors.dictation <= 10 &&
+        request.resource.data.sectionErrors.blanks is int && request.resource.data.sectionErrors.blanks >= 0 && request.resource.data.sectionErrors.blanks <= 10 &&
+        request.resource.data.sectionErrors.passage is int && request.resource.data.sectionErrors.passage >= 0 && request.resource.data.sectionErrors.passage <= 10 &&
         request.resource.data.weakestSection in ['jumble','repeat','conversation','dictation','blanks','passage'] && request.resource.data.strongestSection in ['jumble','repeat','conversation','dictation','blanks','passage'] &&
         request.resource.data.readinessBand in ['Strong practice readiness','Developing practice readiness','Early practice stage'] &&
         request.resource.data.recommendation is string && request.resource.data.recommendation.size() <= 500 &&

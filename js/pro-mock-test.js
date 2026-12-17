@@ -4,11 +4,11 @@ import { guardPaidPage } from './plan-access.js';
 
 const sections = [
   { id: 'jumble', title: 'Jumble Words', label: 'Sentence building', count: 10, practice: 'jumble-words.html' },
-  { id: 'repeat', title: 'Repeat', label: 'Listening and repetition', count: 11, practice: 'repeat.html' },
-  { id: 'conversation', title: 'Conversation', label: 'Speaking and response', count: 11, practice: 'conversation.html' },
+  { id: 'repeat', title: 'Repeat', label: 'Listening and repetition', count: 10, practice: 'repeat.html' },
+  { id: 'conversation', title: 'Conversation', label: 'Speaking and response', count: 10, practice: 'conversation.html' },
   { id: 'dictation', title: 'Dictation', label: 'Listening and writing', count: 10, practice: 'dictation.html' },
   { id: 'blanks', title: 'Fill in the Blanks', label: 'Word choice and grammar', count: 10, practice: 'fill-in-the-blanks.html' },
-  { id: 'passage', title: 'Passage', label: 'Reading and meaning recall', count: 11, practice: 'passage.html' }
+  { id: 'passage', title: 'Passage', label: 'Reading and meaning recall', count: 10, practice: 'passage.html' }
 ];
 
 const bank = {
@@ -34,8 +34,7 @@ const bank = {
     'She plans to present the proposal after lunch.',
     'Remember to check the address before sending the package.',
     'The safety instructions are posted beside the entrance.',
-    'A short break can help you concentrate again.',
-    'The manager thanked the staff for their careful work.'
+    'A short break can help you concentrate again.'
   ].map(answer => ({ kind: 'repeat', answer })),
   conversation: [
     { prompt: 'How would you organize your work if two important tasks were due on the same day?', ideas: [['deadline', 'due'], ['priority', 'prioritize', 'important'], ['plan', 'schedule', 'time'], ['communicate', 'manager', 'team']] },
@@ -48,7 +47,6 @@ const bank = {
     { prompt: 'Describe a useful way to respond when you receive constructive feedback.', ideas: [['listen', 'carefully', 'understand'], ['ask', 'clarify', 'example'], ['reflect', 'consider', 'review'], ['improve', 'apply', 'practice']] },
     { prompt: 'How can people make a meeting more productive?', ideas: [['agenda', 'purpose', 'goal'], ['prepare', 'information', 'materials'], ['participate', 'focused', 'time'], ['actions', 'decisions', 'follow up']] },
     { prompt: 'What could you do to help a new colleague feel welcome?', ideas: [['introduce', 'team', 'people'], ['explain', 'process', 'tools'], ['offer', 'help', 'support'], ['include', 'invite', 'questions']] },
-    { prompt: 'Why is it helpful to check your work before submitting it?', ideas: [['accuracy', 'correct', 'errors'], ['instructions', 'requirements', 'complete'], ['professional', 'quality', 'standard'], ['time', 'avoid', 'revision']] }
   ].map(item => ({ kind: 'conversation', ...item })),
   dictation: [
     'The conference room is available after three o’clock.',
@@ -85,19 +83,18 @@ const bank = {
     { text: 'A library started a weekly reading group for adults who wanted to practise speaking. Each meeting began with a short story, followed by a discussion of its characters and ideas. Members said the friendly setting made it easier to share opinions.', ideas: [['library', 'reading group'], ['weekly', 'meeting'], ['story', 'characters', 'ideas'], ['friendly', 'share', 'opinions']] },
     { text: 'A restaurant reviewed customer comments and found that the lunch queue moved slowly. It added a second payment counter and displayed the menu near the entrance. Customers could decide what to order sooner, and waiting times became shorter.', ideas: [['restaurant', 'customers'], ['comments', 'queue', 'slowly'], ['counter', 'menu', 'entrance'], ['order', 'waiting', 'shorter']] },
     { text: 'A research team compared two methods for teaching new employees. One group watched demonstrations, while another completed guided tasks with a mentor. The team found that combining both methods helped new staff remember the process more accurately.', ideas: [['research', 'team'], ['methods', 'teaching', 'employees'], ['demonstrations', 'guided tasks', 'mentor'], ['combining', 'remember', 'accurately']] },
-    { text: 'A neighborhood installed a shared tool cabinet for residents. People could borrow items such as ladders and gardening equipment, then return them when finished. The project reduced unnecessary purchases and gave neighbors more chances to help one another.', ideas: [['neighborhood', 'residents'], ['borrow', 'return', 'tools'], ['ladders', 'gardening'], ['reduced', 'purchases', 'help']] }
   ].map(item => ({ kind: 'passage', ...item }))
 };
 
-const expectedCount = Object.values(bank).reduce((sum, items) => sum + items.length, 0);
-if (expectedCount !== 63 || sections.reduce((sum, section) => sum + section.count, 0) !== 63) {
-  throw new Error('Mock test bank must contain exactly 63 questions.');
+const expectedCount = sections.reduce((sum, section) => sum + section.count, 0);
+if (expectedCount !== 60 || sections.some(section => !bank[section.id] || bank[section.id].length !== section.count)) {
+  throw new Error('The Pro mock must contain exactly 10 questions in each of its six sections.');
 }
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
 const wordTokens = value => String(value || '').toLowerCase().replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean);
-let access = null, questions = [], answers = [], index = 0, timer = null, startTime = 0, remaining = 45 * 60, busy = false, activeRecognition = null;
+let access = null, questions = [], answers = [], index = 0, timer = null, transitionTimer = null, startTime = 0, remaining = 45 * 60, busy = false, activeRecognition = null;
 
 function buildQuestionList() {
   questions = sections.flatMap(section => bank[section.id].map((item, localIndex) => ({ ...item, sectionId: section.id, sectionTitle: section.title, sectionIndex: localIndex + 1 })));
@@ -138,8 +135,11 @@ function startSpeechInput() {
   recognition.start();
 }
 function showQuestion() {
+  if (transitionTimer) { clearTimeout(transitionTimer); transitionTimer = null; }
   if (activeRecognition) { activeRecognition.stop(); activeRecognition = null; }
   window.speechSynthesis?.cancel();
+  $('sectionTransition').hidden = true;
+  $('testPanel').hidden = false;
   const q = questions[index], total = questions.length;
   $('questionNumber').textContent = `Question ${index + 1} of ${total}`;
   $('sectionLabel').textContent = `${q.sectionTitle} · ${q.sectionIndex} of ${sections.find(s => s.id === q.sectionId).count}`;
@@ -217,7 +217,7 @@ function remainingLabel() {
   if (remaining <= 300) $('timer').classList.add('urgent');
 }
 function startTest() {
-  buildQuestionList(); answers = Array(63).fill(''); index = 0; remaining = 45 * 60; startTime = Date.now();
+  buildQuestionList(); answers = Array(questions.length).fill(''); index = 0; remaining = 45 * 60; startTime = Date.now();
   $('intro').hidden = true; $('testPanel').hidden = false; remainingLabel(); showQuestion();
   timer = setInterval(() => { remaining--; remainingLabel(); if (remaining <= 0) finishTest(true); }, 1000);
   window.addEventListener('beforeunload', warnExit);
@@ -228,7 +228,25 @@ function submitQuestion() {
   if (activeRecognition) { activeRecognition.stop(); activeRecognition = null; }
   answers[index] = $('answerInput').value.trim();
   if (index === questions.length - 1) finishTest(false);
-  else { index++; showQuestion(); }
+  else {
+    const completed = questions[index];
+    index++;
+    const next = questions[index];
+    if (completed.sectionId !== next.sectionId) showSectionTransition(completed, next);
+    else showQuestion();
+  }
+}
+function showSectionTransition(completed, next) {
+  if (activeRecognition) { activeRecognition.stop(); activeRecognition = null; }
+  window.speechSynthesis?.cancel();
+  const nextSection = sections.find(section => section.id === next.sectionId);
+  $('testPanel').hidden = true;
+  $('sectionTransition').hidden = false;
+  $('progressFill').style.width = `${Math.round(index / questions.length * 100)}%`;
+  $('completedSectionLabel').textContent = `${completed.sectionTitle} complete`;
+  $('nextSectionTitle').textContent = `Next: ${next.sectionTitle}`;
+  $('nextSectionDescription').textContent = `You’ve finished ${completed.sectionIndex} questions. Next is ${nextSection.label}, with ${nextSection.count} questions.`;
+  transitionTimer = setTimeout(showQuestion, 2500);
 }
 function buildAnalysis(results, elapsed) {
   const scores = Object.fromEntries(sections.map(section => {
@@ -246,7 +264,7 @@ function buildAnalysis(results, elapsed) {
   return { scores, errors, weak, strong, total, band, advice, elapsed };
 }
 async function finishTest(timedOut) {
-  if (busy) return; busy = true; clearInterval(timer); timer = null; window.removeEventListener('beforeunload', warnExit);
+  if (busy) return; busy = true; clearInterval(timer); timer = null; if (transitionTimer) { clearTimeout(transitionTimer); transitionTimer = null; } window.removeEventListener('beforeunload', warnExit);
   if (activeRecognition) { activeRecognition.stop(); activeRecognition = null; }
   window.speechSynthesis?.cancel();
   if (timedOut) $('testStatus').textContent = 'Time ended. Unanswered questions are scored as unanswered.';
@@ -255,7 +273,7 @@ async function finishTest(timedOut) {
   showResults(results, analysis);
   try {
     await addDoc(collection(db, 'premiumPractice', access.user.uid, 'mockTests'), {
-      uid: access.user.uid, questionCount: 63, answeredCount: answers.filter(answer => answer.trim()).length,
+      uid: access.user.uid, questionCount: questions.length, answeredCount: answers.filter(answer => answer.trim()).length,
       totalScore: analysis.total, sectionScores: analysis.scores, sectionErrors: analysis.errors,
       weakestSection: analysis.weak.id, strongestSection: analysis.strong.id,
       readinessBand: analysis.band, recommendation: analysis.advice,
@@ -276,11 +294,12 @@ function showResults(results, analysis) {
   $('recommendation').innerHTML = `<strong>Next practice:</strong> ${escapeHTML(analysis.advice)} <a href="${escapeHTML(analysis.weak.practice)}">Open ${escapeHTML(analysis.weak.title)} →</a>`;
   $('sectionResults').innerHTML = sections.map(section => `<div class="result-row"><div><strong>${escapeHTML(section.title)}</strong><small>${analysis.errors[section.id]} responses below 70%</small></div><div class="result-bar"><i style="width:${analysis.scores[section.id]}%"></i></div><b>${analysis.scores[section.id]}%</b></div>`).join('');
   $('strengthSummary').textContent = `Strongest: ${analysis.strong.title} (${analysis.scores[analysis.strong.id]}%). Focus area: ${analysis.weak.title} (${analysis.scores[analysis.weak.id]}%).`;
-  $('timeSummary').textContent = `Completed in ${Math.floor(analysis.elapsed / 60)} min ${analysis.elapsed % 60} sec · 63 questions · 6 sections.`;
+  $('timeSummary').textContent = `Completed in ${Math.floor(analysis.elapsed / 60)} min ${analysis.elapsed % 60} sec · ${results.length} questions · ${sections.length} sections.`;
   $('reviewList').innerHTML = results.filter(item => item.score < 90).map(item => `<details class="review-item"><summary>${escapeHTML(item.question.sectionTitle)} · Q${item.question.sectionIndex} — ${item.score}%</summary><p><strong>Your response:</strong> ${escapeHTML(item.response || 'No response')}</p><p><strong>Reference / key ideas:</strong> ${escapeHTML(item.expected)}</p>${item.missing?.length ? `<p><strong>Review:</strong> ${escapeHTML(item.missing.join(', '))}</p>` : ''}</details>`).join('') || '<p>Excellent work — no major response gaps were identified by this practice rubric.</p>';
   $('resultsTop').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 $('startMock').addEventListener('click', startTest);
+$('continueSection').addEventListener('click', showQuestion);
 $('submitAnswer').addEventListener('click', submitQuestion);
 $('playAudio').addEventListener('click', () => playText($('playAudio').dataset.text));
 $('speakAnswer').addEventListener('click', startSpeechInput);

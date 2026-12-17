@@ -19,7 +19,7 @@ async function showSuggestion() {
     const recentMocks = await getDocs(query(collection(db, 'premiumPractice', user.uid, 'mockTests'), orderBy('createdAt', 'desc'), limit(1)));
     if (recentMocks.empty) {
       document.getElementById('proSuggestionTitle').textContent = 'Your Pro practice suggestion';
-      document.getElementById('proSuggestionText').textContent = 'Start with the 63-question mock test. Your section analysis will suggest what to practise next.';
+      document.getElementById('proSuggestionText').textContent = 'Start with the 60-question mock test, with 10 questions in each section. Your review will suggest what to practise next.';
       document.getElementById('proSuggestionLink').href = 'pro-mock-test.html';
       document.getElementById('proSuggestionLink').textContent = 'Start the Pro mock →';
       return;
@@ -35,7 +35,7 @@ async function showSuggestion() {
     console.warn('Could not load the Pro recommendation', error?.code || error);
     if (verifiedPro) {
       document.getElementById('proSuggestionTitle').textContent = 'Your Pro practice suggestion';
-      document.getElementById('proSuggestionText').textContent = 'Take a 63-question mock to see which of your six practice sections needs the most attention.';
+      document.getElementById('proSuggestionText').textContent = 'Take the 60-question mock to see which of your six practice sections needs the most attention.';
       document.getElementById('proSuggestionLink').href = 'pro-mock-test.html';
       document.getElementById('proSuggestionLink').textContent = 'Start the Pro mock →';
     }

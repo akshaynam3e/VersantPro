@@ -5,12 +5,15 @@ import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase
 const rank = { free: 0, plus: 1, pro: 2 };
 
 export function getSignedInUser() {
-  return new Promise(resolve => {
+  return new Promise((resolve, reject) => {
     let unsubscribe = () => {};
     unsubscribe = onAuthStateChanged(auth, user => {
       unsubscribe();
       resolve(user);
-    }, () => resolve(null));
+    }, error => {
+      unsubscribe();
+      reject(error);
+    });
   });
 }
 
@@ -30,13 +33,33 @@ export function hasPlan(access, required = 'plus') {
 
 export async function guardPaidPage(required = 'plus') {
   document.documentElement.classList.add('plan-checking');
+  const loading = document.getElementById('accessLoading');
+  if (loading) loading.hidden = false;
+  const error = document.getElementById('accessError');
+  if (error) error.hidden = true;
   const showError = message => {
     document.documentElement.classList.remove('plan-checking');
-    const error = document.getElementById('accessError');
-    if (error) { error.hidden = false; error.textContent = message; }
+    const loading = document.getElementById('accessLoading');
+    if (loading) loading.hidden = true;
+    if (error) {
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = 'Try again';
+      retry.addEventListener('click', () => guardPaidPage(required));
+      const plans = document.createElement('a');
+      plans.href = 'premium.html';
+      plans.textContent = ' View plans';
+      error.replaceChildren(document.createTextNode(`${message} `), retry, plans);
+      error.hidden = false;
+    }
     return null;
   };
-  const user = await getSignedInUser();
+  let user;
+  try { user = await getSignedInUser(); }
+  catch (error) {
+    console.error('Could not resolve signed-in account for plan check', error?.code || error);
+    return showError('We could not verify your sign-in right now. Check your connection and try again. Your paid content remains protected.');
+  }
   if (!user) {
     location.replace('login.html');
     return null;
@@ -44,14 +67,16 @@ export async function guardPaidPage(required = 'plus') {
   let access;
   try { access = await readPlan(user); }
   catch (error) {
-    console.error('Could not check plan entitlement', error);
-    return showError('We could not verify your plan right now. Check your connection and try again.');
+    console.error('Could not check plan entitlement', error?.code || error);
+    return showError('We could not verify your plan right now. Check your connection and try again. Your paid content remains protected.');
   }
   if (!hasPlan(access, required)) {
     location.replace(access.recordedPlan ? 'home.html?reason=expired' : 'home.html?reason=plan-required');
     return null;
   }
   document.documentElement.classList.remove('plan-checking');
+  const loading = document.getElementById('accessLoading');
+  if (loading) loading.hidden = true;
   const planName = document.getElementById('activePlanName');
   if (planName) planName.textContent = access.plan.toUpperCase();
   const expires = document.getElementById('activePlanExpiry');
@@ -72,6 +97,7 @@ export async function guardPaidPage(required = 'plus') {
 export async function updatePlanEntry() {
   const labels = [...document.querySelectorAll('[data-plan-label]')];
   const links = [...document.querySelectorAll('[data-plan-link]')];
+  labels.forEach(el => { el.textContent = 'Checking your plan…'; });
   try {
     const access = await readPlan(await getSignedInUser());
     labels.forEach(el => { el.textContent = access.active ? `${access.plan.toUpperCase()} active` : 'Free plan'; });
@@ -83,9 +109,14 @@ export async function updatePlanEntry() {
     });
     return access;
   } catch (error) {
-    console.error('Could not check plan for entry page', error);
-    labels.forEach(el => { el.textContent = 'Plan check unavailable'; });
-    links.forEach(el => { el.href = 'home.html'; el.textContent = 'Continue free practice'; });
+    console.error('Could not check plan for entry page', error?.code || error);
+    labels.forEach(el => { el.textContent = 'Plan status needs a retry'; });
+    links.forEach(el => {
+      el.href = '#';
+      el.textContent = 'Retry plan check';
+      el.setAttribute('aria-label', 'Retry checking your plan');
+      el.onclick = event => { event.preventDefault(); updatePlanEntry(); };
+    });
     return null;
   }
 }

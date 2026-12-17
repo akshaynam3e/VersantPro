@@ -6,6 +6,14 @@ const paymentPlans={plus:{amount:79,image:'plus-qr.jpg'},pro:{amount:149,image:'
 const paymentModal=document.getElementById('manualPaymentModal');
 const paymentSelect=document.getElementById('manualPlan');
 let paymentCountdownTimer=null;
+let activePlan='free',planCheckFailed=false;
+const tierRank={free:0,plus:1,pro:2};
+function renderPlanButtons(){
+  const plus=document.querySelector('[data-start-payment="plus"]'),pro=document.querySelector('[data-start-payment="pro"]');
+  if(plus){plus.textContent=activePlan==='pro'?'Included with Pro':activePlan==='plus'?'Renew Plus':'Choose Plus';plus.disabled=planCheckFailed||activePlan==='pro';}
+  if(pro){pro.textContent=activePlan==='pro'?'Renew Pro':activePlan==='plus'?'Upgrade to Pro':'Choose Pro';pro.disabled=planCheckFailed;}
+  if(paymentSelect){const option=paymentSelect.querySelector('option[value="plus"]');if(option)option.disabled=activePlan==='pro';if(activePlan==='pro')paymentSelect.value='pro';}
+}
 function startPaymentWindow(plan){
   const config=paymentPlans[plan];if(!config)return;
   const image=document.getElementById('paymentQr'),amount=document.getElementById('paymentQrAmount'),counter=document.getElementById('paymentQrCountdown');
@@ -18,8 +26,8 @@ function startPaymentWindow(plan){
   const draw=()=>{if(counter)counter.textContent=`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;};draw();
   paymentCountdownTimer=setInterval(()=>{seconds--;draw();if(seconds<=0){clearInterval(paymentCountdownTimer);paymentCountdownTimer=null;if(image)image.hidden=true;if(button){button.disabled=false;button.textContent='Activate';}if(message)message.textContent='The QR display expired after five minutes. If you already paid, you can still submit the UTR; the request stays unverified until manually checked.';}},1000);
 }
-document.querySelectorAll('[data-start-payment]').forEach(button=>button.addEventListener('click',()=>{if(paymentSelect)paymentSelect.value=button.dataset.startPayment;if(paymentModal)paymentModal.hidden=false;startPaymentWindow(button.dataset.startPayment);}));
-if(paymentSelect)paymentSelect.addEventListener('change',()=>startPaymentWindow(paymentSelect.value));
+document.querySelectorAll('[data-start-payment]').forEach(button=>button.addEventListener('click',()=>{if(planCheckFailed)return;const plan=button.dataset.startPayment;if(activePlan==='pro'&&plan==='plus')return;if(paymentSelect)paymentSelect.value=plan;if(paymentModal)paymentModal.hidden=false;startPaymentWindow(plan);}));
+if(paymentSelect)paymentSelect.addEventListener('change',()=>{if(activePlan==='pro'&&paymentSelect.value==='plus'){paymentSelect.value='pro';const message=document.getElementById('paymentMessage');if(message)message.textContent='Pro already includes Plus. Renew Pro to keep your full access.';}startPaymentWindow(paymentSelect.value);});
 const closePaymentModal=document.getElementById('closeManualPayment');
 if(closePaymentModal)closePaymentModal.addEventListener('click',()=>{if(paymentModal)paymentModal.hidden=true;if(paymentCountdownTimer){clearInterval(paymentCountdownTimer);paymentCountdownTimer=null;}});
 
@@ -29,19 +37,23 @@ if(form){
   const button=document.getElementById('manualPayButton'),message=document.getElementById('paymentMessage'),select=document.getElementById('manualPlan'),utrInput=document.getElementById('manualUtr');
   let user=null,busy=false;
   const say=text=>message.textContent=text;
-  function render(){button.disabled=busy||!user;button.textContent=busy?'Sending activation request…':!user?'Sign in to continue':'Activate';}
+  const memberStatus=document.getElementById('membershipCheckStatus');
+  function render(){button.disabled=busy||!user||planCheckFailed;button.textContent=busy?'Sending activation request…':!user?'Sign in to continue':'Activate';}
   onAuthStateChanged(auth,async current=>{
-    user=current;
-    if(!user){say('Sign in to submit a payment request.');render();return;}
+    user=current;activePlan='free';planCheckFailed=false;
+    if(!user){if(memberStatus)memberStatus.textContent='Free plan selected. Sign in to send a Plus or Pro payment request.';say('Sign in to submit a payment request.');renderPlanButtons();render();return;}
     try{
       const snap=await getDoc(doc(db,'premiumEntitlements',user.uid));
-      if(snap.exists()&&snap.data().expiresAt?.toMillis()>Date.now())say(`${(snap.data().plan||'').toUpperCase()} is active until ${snap.data().expiresAt.toDate().toLocaleDateString()}. You may still submit a renewal.`);
-      else say('Pay by UPI, then submit the UTR. Access starts after your request is reviewed.');
-    }catch{say('Pay by UPI, then submit the UTR. Access starts after your request is reviewed.');}
-    render();
+      const data=snap.exists()?snap.data():null,expiry=data?.expiresAt?.toDate?data.expiresAt.toDate():new Date(data?.expiresAt);
+      if(data&&['plus','pro'].includes(data.plan)&&Number.isFinite(expiry.getTime())&&expiry.getTime()>Date.now()){activePlan=data.plan;if(memberStatus)memberStatus.textContent=`${data.plan.toUpperCase()} is active until ${expiry.toLocaleDateString()}. Pro includes Plus; approved renewals extend remaining access.`;say(`${data.plan.toUpperCase()} is active until ${expiry.toLocaleDateString()}. Choose a renewal or upgrade.`);}
+      else{if(memberStatus)memberStatus.textContent='Free plan. Choose Plus or Pro, or continue with free practice.';say('Pay by UPI, then submit the UTR. Access starts after your request is reviewed.');}
+    }catch(error){console.error('Could not confirm current plan before checkout',error?.code||error);planCheckFailed=true;if(memberStatus){const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',()=>location.reload());memberStatus.replaceChildren(document.createTextNode('We could not confirm your current plan. Payment is paused to prevent a duplicate or incorrect renewal. '),retry);}say('Your current plan could not be verified, so payment requests are paused to prevent an incorrect renewal. Refresh to retry.');}
+    renderPlanButtons();render();
   });
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(!user){location.assign('login.html');return;}if(busy)return;
+    if(planCheckFailed){say('Your current plan could not be verified. Refresh this page and try again before submitting a payment request.');return;}
+    if(activePlan==='pro'&&select.value==='plus'){say('Pro already includes Plus. Choose Pro to renew; a Plus payment cannot reduce your access.');return;}
     const plan=plans[select.value],utr=utrInput.value.trim().toUpperCase();
     if(!plan||!/^[A-Z0-9]{8,32}$/.test(utr)){say('Enter a valid UTR/reference (8–32 letters or numbers).');return;}
     busy=true;render();
@@ -49,7 +61,7 @@ if(form){
       const requestId=`${user.uid}_${utr}`;
       const requestRef=doc(db,'paymentRequests',requestId);
       await setDoc(requestRef,{uid:user.uid,email:user.email||'',name:(user.displayName||user.email?.split('@')[0]||'Learner').slice(0,80),plan:select.value,amount:plan.amount,upiId:'8002836626@fam',utr,status:'submitted',createdAt:serverTimestamp()});
-      say('Activation request received and marked UNVERIFIED. Access is not active until the UPI payment is checked and approved.');if(paymentCountdownTimer){clearInterval(paymentCountdownTimer);paymentCountdownTimer=null;}if(document.getElementById('paymentQr'))document.getElementById('paymentQr').hidden=true;form.reset();
+      say('Activation request received and marked UNVERIFIED. Access is not active until the UPI payment is checked and approved.');if(paymentCountdownTimer){clearInterval(paymentCountdownTimer);paymentCountdownTimer=null;}if(document.getElementById('paymentQr'))document.getElementById('paymentQr').hidden=true;form.reset();if(activePlan==='pro')select.value='pro';
     }catch(error){console.error(error);say(error?.code==='permission-denied'?'This UTR may already have a request, or your account could not submit it. Refresh and try again; premium access still requires admin approval.':'Could not submit right now. Please try again.');}
     finally{busy=false;render();}
   });render();
@@ -75,17 +87,21 @@ if(adminPanel){
   }
   async function approve(r){
     if(!confirm(`Confirm that ₹${r.amount} for ${r.plan.toUpperCase()} was received, and approve this request?`))return;
-    const expiresAt=new Date();expiresAt.setMonth(expiresAt.getMonth()+1);
     const requestRef=doc(db,'paymentRequests',r.id),entitlementRef=doc(db,'premiumEntitlements',r.uid),utrRef=doc(db,'paymentReferences',r.utr);
     await runTransaction(db,async tx=>{
       const fresh=await tx.get(requestRef);
       if(!fresh.exists()||fresh.data().status!=='submitted')throw new Error('This request is no longer pending. Refresh and review it again.');
       const lock=await tx.get(utrRef);if(lock.exists())throw new Error('This UTR was already used on another request.');
+      const existingEntitlement=await tx.get(entitlementRef),old=existingEntitlement.exists()?existingEntitlement.data():null,oldExpiry=old?.expiresAt?.toDate?old.expiresAt.toDate():new Date(old?.expiresAt);
+      const oldActive=old&&['plus','pro'].includes(old.plan)&&Number.isFinite(oldExpiry.getTime())&&oldExpiry.getTime()>Date.now();
+      const effectivePlan=oldActive&&tierRank[old.plan]>tierRank[r.plan]?old.plan:r.plan;
+      const base=oldActive?oldExpiry:new Date();
+      const expiresAt=new Date(base),day=expiresAt.getUTCDate();expiresAt.setUTCDate(1);expiresAt.setUTCMonth(expiresAt.getUTCMonth()+1);const lastDay=new Date(Date.UTC(expiresAt.getUTCFullYear(),expiresAt.getUTCMonth()+1,0)).getUTCDate();expiresAt.setUTCDate(Math.min(day,lastDay));
       tx.update(requestRef,{status:'approved',approvedBy:current.email,approvedAt:serverTimestamp(),transactionRef:r.utr});
       tx.set(utrRef,{requestId:r.id,uid:r.uid,createdAt:serverTimestamp()});
-      tx.set(entitlementRef,{uid:r.uid,plan:r.plan,amount:r.amount,startedAt:serverTimestamp(),expiresAt,requestId:r.id,transactionRef:r.utr,updatedBy:current.email});
+      tx.set(entitlementRef,{uid:r.uid,plan:effectivePlan,purchasePlan:r.plan,amount:r.amount,startedAt:serverTimestamp(),expiresAt,requestId:r.id,transactionRef:r.utr,updatedBy:current.email});
     });
-    note.textContent='Approved; entitlement granted for one month.';
+    note.textContent=`Approved. ${r.plan.toUpperCase()} payment recorded; any active plan time was preserved, and Pro access cannot be downgraded.`;
   }
   async function reject(r){
     if(!confirm(`Reject the ${r.plan.toUpperCase()} payment request from ${r.email}?`))return;
