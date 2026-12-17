@@ -39,15 +39,25 @@ if(form){
   const say=text=>message.textContent=text;
   const memberStatus=document.getElementById('membershipCheckStatus');
   function render(){button.disabled=busy||!user||planCheckFailed;button.textContent=busy?'Sending activation request…':!user?'Sign in to continue':'Activate';}
+  let initialPlanCheckFinished=false;
+  const planCheckTimeout=window.setTimeout(()=>{
+    if(initialPlanCheckFinished)return;
+    initialPlanCheckFinished=true;planCheckFailed=true;
+    if(memberStatus){const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',()=>location.reload());memberStatus.replaceChildren(document.createTextNode('Plan check timed out. Check your connection and retry. Payment is paused until your current plan is verified. '),retry);}
+    say('Plan check timed out. Refresh to try again; payment is paused until your current plan is verified.');renderPlanButtons();render();
+  },12000);
   onAuthStateChanged(auth,async current=>{
+    if(initialPlanCheckFinished)return;
     user=current;activePlan='free';planCheckFailed=false;
-    if(!user){if(memberStatus)memberStatus.textContent='Free plan selected. Sign in to send a Plus or Pro payment request.';say('Sign in to submit a payment request.');renderPlanButtons();render();return;}
+    if(!user){initialPlanCheckFinished=true;clearTimeout(planCheckTimeout);if(memberStatus)memberStatus.textContent='Free plan selected. Sign in to send a Plus or Pro payment request.';say('Sign in to submit a payment request.');renderPlanButtons();render();return;}
     try{
       const snap=await getDoc(doc(db,'premiumEntitlements',user.uid));
+      if(initialPlanCheckFinished)return;
       const data=snap.exists()?snap.data():null,expiry=data?.expiresAt?.toDate?data.expiresAt.toDate():new Date(data?.expiresAt);
       if(data&&['plus','pro'].includes(data.plan)&&Number.isFinite(expiry.getTime())&&expiry.getTime()>Date.now()){activePlan=data.plan;if(memberStatus)memberStatus.textContent=`${data.plan.toUpperCase()} is active until ${expiry.toLocaleDateString()}. Pro includes Plus; approved renewals extend remaining access.`;say(`${data.plan.toUpperCase()} is active until ${expiry.toLocaleDateString()}. Choose a renewal or upgrade.`);}
       else{if(memberStatus)memberStatus.textContent='Free plan. Choose Plus or Pro, or continue with free practice.';say('Pay by UPI, then submit the UTR. Access starts after your request is reviewed.');}
-    }catch(error){console.error('Could not confirm current plan before checkout',error?.code||error);planCheckFailed=true;if(memberStatus){const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',()=>location.reload());memberStatus.replaceChildren(document.createTextNode('We could not confirm your current plan. Payment is paused to prevent a duplicate or incorrect renewal. '),retry);}say('Your current plan could not be verified, so payment requests are paused to prevent an incorrect renewal. Refresh to retry.');}
+    }catch(error){if(initialPlanCheckFinished)return;console.error('Could not confirm current plan before checkout',error?.code||error);planCheckFailed=true;if(memberStatus){const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',()=>location.reload());memberStatus.replaceChildren(document.createTextNode('We could not confirm your current plan. Payment is paused to prevent a duplicate or incorrect renewal. '),retry);}say('Your current plan could not be verified, so payment requests are paused to prevent an incorrect renewal. Refresh to retry.');}
+    initialPlanCheckFinished=true;clearTimeout(planCheckTimeout);
     renderPlanButtons();render();
   });
   form.addEventListener('submit',async event=>{
