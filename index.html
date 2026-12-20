@@ -134,5 +134,13 @@
   <script type="module" src="js/prebook.js"></script>
   <script type="module" src="js/plan-entry.js"></script>
   <script type="module" src="js/pro-home-recommendation.js"></script>
+  <script>
+    setTimeout(() => document.querySelectorAll('[data-plan-label]').forEach(el => {
+      if (/^Checking(?: your)? plan/i.test(el.textContent.trim())) {
+        el.textContent = 'Plan status unavailable';
+        el.title = 'Plan check did not finish. Reload to retry.';
+      }
+    }), 15000);
+  </script>
 </body>
 </html>

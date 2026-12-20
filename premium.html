@@ -103,5 +103,17 @@
     <section id="manualPaymentModal" hidden style="position:fixed;inset:0;z-index:20;background:#102a4377;display:grid;place-items:center;padding:18px"><div style="width:min(520px,100%);max-height:90vh;overflow:auto;padding:24px;border-radius:20px;background:white;box-shadow:0 22px 60px #102a4333"><button type="button" id="closeManualPayment" style="float:right;border:0;background:none;font-size:22px;cursor:pointer" aria-label="Close">×</button><h2 id="paymentModalTitle" style="color:#102a43;margin:0 0 10px">Pay by UPI</h2><p style="color:#526c83;line-height:1.6">Scan this plan’s QR in any UPI app. The amount is prefilled. After paying, enter the transaction ID/UTR and press Activate. Your request stays unverified until the payment is checked.</p><div class="pay-qr"><img id="paymentQr" src="plus-qr.jpg" alt="Plus UPI QR code for ₹79"><div class="pay-qr-meta"><strong id="paymentQrAmount">₹79</strong><span id="paymentQrCountdown">05:00</span></div><div class="pay-hint">Use another device to scan, or use your UPI app’s scan-from-image option. The QR image itself is static and does not expire.</div></div><form id="manualPaymentForm"><label for="manualPlan">Plan</label><select id="manualPlan" required style="display:block;width:100%;padding:11px;margin:7px 0 14px;border:1px solid #dce6f0;border-radius:10px"><option value="plus">Plus · ₹79</option><option value="pro">Pro · ₹149</option></select><label for="manualUtr">UPI transaction ID / UTR</label><input id="manualUtr" required minlength="8" maxlength="32" autocomplete="off" placeholder="Enter 8–32 letters/numbers" style="display:block;width:100%;padding:11px;margin:7px 0 14px;border:1px solid #dce6f0;border-radius:10px"><button class="cta" id="manualPayButton" type="submit" style="width:100%">Activate</button><p id="paymentMessage" class="status" role="status" aria-live="polite">Enter the UTR after payment. Activate only sends an unverified request for review.</p></form></div></section>
 
   </main>
+  <script>
+    setTimeout(() => {
+      const status = document.getElementById('membershipCheckStatus');
+      if (!status || !/^Checking your current plan/i.test(status.textContent.trim())) return;
+      status.replaceChildren(document.createTextNode('Plan check did not start. Refresh or try a network that can reach Firebase. '));
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = 'Retry';
+      retry.addEventListener('click', () => location.reload());
+      status.append(retry);
+    }, 15000);
+  </script>
 </body>
 </html>
