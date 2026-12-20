@@ -3,23 +3,50 @@ import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/f
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const rank = { free: 0, plus: 1, pro: 2 };
+const PLAN_CHECK_TIMEOUT_MS = 12000;
 
-export function getSignedInUser() {
+function withPlanCheckTimeout(promise, label) {
   return new Promise((resolve, reject) => {
-    let unsubscribe = () => {};
-    unsubscribe = onAuthStateChanged(auth, user => {
-      unsubscribe();
-      resolve(user);
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${PLAN_CHECK_TIMEOUT_MS} ms`)), PLAN_CHECK_TIMEOUT_MS);
+    Promise.resolve(promise).then(value => {
+      clearTimeout(timer);
+      resolve(value);
     }, error => {
-      unsubscribe();
+      clearTimeout(timer);
       reject(error);
     });
   });
 }
 
+export function getSignedInUser() {
+  return new Promise((resolve, reject) => {
+    let unsubscribe = null;
+    let settled = false;
+    let cleanupRequested = false;
+    const timer = setTimeout(() => finish(reject, new Error(`Firebase Auth check timed out after ${PLAN_CHECK_TIMEOUT_MS} ms`)), PLAN_CHECK_TIMEOUT_MS);
+    const cleanup = () => {
+      if (unsubscribe) unsubscribe();
+      else cleanupRequested = true;
+    };
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      callback(value);
+    };
+    unsubscribe = onAuthStateChanged(auth, user => {
+      finish(resolve, user);
+    }, error => {
+      finish(reject, error);
+    });
+    if (cleanupRequested) unsubscribe();
+  });
+}
+
 export async function readPlan(user) {
   if (!user) return { plan: 'free', active: false, expiresAt: null, user: null };
-  const snapshot = await getDoc(doc(db, 'premiumEntitlements', user.uid));
+  const snapshot = await withPlanCheckTimeout(getDoc(doc(db, 'premiumEntitlements', user.uid)), 'Firestore entitlement read');
   if (!snapshot.exists()) return { plan: 'free', active: false, expiresAt: null, user };
   const data = snapshot.data();
   const expiresAt = data.expiresAt?.toDate ? data.expiresAt.toDate() : new Date(data.expiresAt);
