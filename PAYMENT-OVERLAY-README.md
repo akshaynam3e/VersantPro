@@ -20,6 +20,6 @@ No practice module, authentication page, profile behavior, or website redesign w
 
 ## Current scope and blockers
 
-The checkout price is fixed at ₹79 (7900 paise), renewal is manual, and Premium activates only after server-side PhonePe order-status verification confirms the exact amount. Returning from checkout or backing out is handled by a signed-in recovery page. No secrets are in the overlay. It is sandbox-first, has not been deployed, and is not ready to accept production payments. Practice quota and feature access enforcement are separate implementation work and are not included.
+The checkout price is fixed at ₹29 (2900 paise), renewal is manual, and Premium activates only after server-side PhonePe order-status verification confirms the exact amount. Returning from checkout or backing out is handled by a signed-in recovery page. No secrets are in the overlay. It is sandbox-first, has not been deployed, and is not ready to accept production payments. Practice quota and feature access enforcement are separate implementation work and are not included.
 
 The inherited Node 20 backend currently has eight moderate npm audit findings in production dependencies. npm reports that the suggested Firebase Admin SDK upgrade requires Node 22; this overlay preserves Node 20 and the existing Admin SDK version pending a separately tested runtime upgrade.

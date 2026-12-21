@@ -4,8 +4,8 @@ This is a **sandbox-first implementation scaffold**, not an activated merchant i
 
 ## What the code does
 
-- `createPremiumOrder` requires Firebase Authentication, fixes the amount server-side at 7,900 paise (₹79), creates a pending order bound to that user's UID, then asks the official PhonePe Node SDK for a hosted checkout URL.
-- The browser redirect grants nothing. The return page calls `checkPremiumOrder`, which looks up the caller-owned order with PhonePe and only grants the server-owned `premiumEntitlements/{uid}` record after the order status is `COMPLETED` and amount is exactly ₹79.
+- `createPremiumOrder` requires Firebase Authentication, fixes the amount server-side at 2,900 paise (₹29), creates a pending order bound to that user's UID, then asks the official PhonePe Node SDK for a hosted checkout URL.
+- The browser redirect grants nothing. The return page calls `checkPremiumOrder`, which looks up the caller-owned order with PhonePe and only grants the server-owned `premiumEntitlements/{uid}` record after the order status is `COMPLETED` and amount is exactly ₹29.
 - `phonepeWebhook` uses the official SDK `validateCallback()` with configured callback username/password; it treats the authenticated webhook as a signal and checks the order directly with PhonePe before activation. Firebase's Admin SDK is the only writer to payment and entitlement documents.
 - Each successful manual renewal extends the current entitlement by one calendar month (or begins one month from now if expired). No mandate or automatic renewal is created.
 - Payment order documents and entitlements cannot be written or directly read by browser clients. An authenticated user can read only their own entitlement document. Order checks use a callable function that verifies ownership.

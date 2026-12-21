@@ -12,7 +12,7 @@ const phonepeWebhookUsername=defineSecret('PHONEPE_WEBHOOK_USERNAME');
 const phonepeWebhookPassword=defineSecret('PHONEPE_WEBHOOK_PASSWORD');
 const phonepeEnv=defineString('PHONEPE_ENV',{default:'sandbox'});
 const redirectBase=defineString('PREMIUM_REDIRECT_BASE',{default:'https://versantpro.in/payment-return.html'});
-const AMOUNT_PAISE=7900;
+const AMOUNT_PAISE=2900;
 const paymentSecrets=[phonepeClientId,phonepeClientSecret];
 function client(){
   const mode=phonepeEnv.value();

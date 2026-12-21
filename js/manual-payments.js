@@ -2,7 +2,7 @@ import { auth, db } from './firebase.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { collection, doc, getDoc, getDocs, runTransaction, serverTimestamp, setDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-const paymentPlans={plus:{amount:79,image:'plus-qr.jpg'},pro:{amount:149,image:'pro-qr.jpg'}};
+const paymentPlans={plus:{amount:29,image:'29.jpg'},pro:{amount:49,image:'49.jpg'}};
 const paymentModal=document.getElementById('manualPaymentModal');
 const paymentSelect=document.getElementById('manualPlan');
 let paymentCountdownTimer=null;
@@ -31,7 +31,7 @@ if(paymentSelect)paymentSelect.addEventListener('change',()=>{if(activePlan==='p
 const closePaymentModal=document.getElementById('closeManualPayment');
 if(closePaymentModal)closePaymentModal.addEventListener('click',()=>{if(paymentModal)paymentModal.hidden=true;if(paymentCountdownTimer){clearInterval(paymentCountdownTimer);paymentCountdownTimer=null;}});
 
-const plans={plus:{amount:79,label:'Plus'},pro:{amount:149,label:'Pro'}};
+const plans={plus:{amount:29,label:'Plus'},pro:{amount:49,label:'Pro'}};
 const form=document.getElementById('manualPaymentForm');
 if(form){
   const button=document.getElementById('manualPayButton'),message=document.getElementById('paymentMessage'),select=document.getElementById('manualPlan'),utrInput=document.getElementById('manualUtr');
